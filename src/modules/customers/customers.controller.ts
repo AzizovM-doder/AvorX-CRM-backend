@@ -1,0 +1,42 @@
+import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { CustomersService } from './customers.service';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+} from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CreateCustomerDto } from './dto/customer.dto';
+
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+
+@ApiTags('Customers')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('customers')
+export class CustomersController {
+  constructor(private readonly customersService: CustomersService) {}
+
+  @Get()
+  @ApiOperation({ 
+    summary: 'Рӯйхати мизоҷон',
+    description: 'Рӯйхати ҳамаи мизоҷони мағозаи ҷорӣ бо нишон додани маблағи қарзи умумӣ.'
+  })
+  @ApiResponse({ status: 200, description: 'Рӯйхати мизоҷони мағоза' })
+  @ApiResponse({ status: 401, description: 'Авторизатсия талаб карда мешавад' })
+  findAll(@CurrentUser('storeId') storeId: string) {
+    return this.customersService.findAll(storeId);
+  }
+
+  @Post()
+  @ApiOperation({ 
+    summary: 'Сохтани мизоҷи нав',
+    description: 'Мизоҷи навро ба мағоза илова мекунад. Барои назорати қарзҳо муҳим аст.'
+  })
+  @ApiResponse({ status: 201, description: 'Мизоҷ муваффақона сохта шуд' })
+  @ApiResponse({ status: 400, description: 'Маълумоти нодуруст' })
+  create(@CurrentUser('storeId') storeId: string, @Body() data: CreateCustomerDto) {
+    return this.customersService.create(storeId, data.name, data.phone);
+  }
+}

@@ -1,0 +1,185 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { TransactionType } from '@prisma/client';
+
+interface TrendResult {
+  date: Date;
+  revenue: number;
+}
+
+interface TopProductResult {
+  productId: string;
+  _sum: {
+    quantity: number | null;
+  };
+}
+
+interface SellerResult {
+  sellerId: string;
+  _sum: {
+    totalAmount: number | null;
+  };
+  _count: {
+    id: number;
+  };
+}
+
+@Injectable()
+export class AnalyticsService {
+  constructor(private prisma: PrismaService) {}
+
+  async getSummary(storeId?: string, startDate?: Date, endDate?: Date) {
+    const where: any = {
+      createdAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+      type: TransactionType.SALE,
+    };
+
+    if (storeId) {
+      where.storeId = storeId;
+    }
+
+    const aggregate = await this.prisma.transaction.aggregate({
+      where,
+      _sum: {
+        totalAmount: true,
+      },
+      _count: {
+        id: true,
+      },
+    });
+
+    const totalRevenue = Number(aggregate._sum.totalAmount || 0);
+    const transactionCount = aggregate._count.id;
+    const avgOrderValue =
+      transactionCount > 0 ? totalRevenue / transactionCount : 0;
+
+    // Payment method breakdown
+    const paymentMethods = await this.prisma.transaction.groupBy({
+      by: ['paymentMethod'],
+      where,
+      _sum: {
+        totalAmount: true,
+      },
+    });
+
+    return {
+      totalRevenue,
+      transactionCount,
+      avgOrderValue,
+      paymentMethods: paymentMethods.map((p) => ({
+        method: p.paymentMethod,
+        amount: Number(p._sum.totalAmount || 0),
+      })),
+    };
+  }
+
+  async getTrends(
+    storeId: string,
+    period: 'day' | 'month' = 'day',
+    limit = 30,
+  ) {
+    const query =
+      period === 'day'
+        ? `SELECT DATE_TRUNC('day', "createdAt") as date, SUM("totalAmount") as revenue 
+         FROM "Transaction" 
+         WHERE ("storeId" = $1 OR $1 IS NULL) AND "type" = 'SALE'
+         GROUP BY date 
+         ORDER BY date DESC 
+         LIMIT $2`
+        : `SELECT DATE_TRUNC('month', "createdAt") as date, SUM("totalAmount") as revenue 
+         FROM "Transaction" 
+         WHERE ("storeId" = $1 OR $1 IS NULL) AND "type" = 'SALE'
+         GROUP BY date 
+         ORDER BY date DESC 
+         LIMIT $2`;
+
+    const result = await this.prisma.$queryRawUnsafe<TrendResult[]>(
+      query,
+      storeId || null,
+      limit,
+    );
+
+    return result
+      .map((r) => ({
+        date: r.date,
+        revenue: Number(r.revenue),
+      }))
+      .reverse();
+  }
+
+  async getTopProducts(storeId?: string, limit = 10) {
+    const where: any = {
+      transaction: {
+        type: TransactionType.SALE,
+      },
+    };
+
+    if (storeId) {
+      where.transaction.storeId = storeId;
+    }
+
+    const topProducts = (await this.prisma.transactionItem.groupBy({
+      by: ['productId'],
+      where,
+      _sum: {
+        quantity: true,
+      },
+      orderBy: {
+        _sum: {
+          quantity: 'desc',
+        },
+      },
+      take: limit,
+    })) as unknown as TopProductResult[];
+
+    // Join with product names
+    const productIds = topProducts.map((p) => p.productId);
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, name: true },
+    });
+
+    return topProducts.map((tp) => ({
+      productId: tp.productId,
+      name: products.find((p) => p.id === tp.productId)?.name || 'Unknown',
+      quantity: tp._sum.quantity || 0,
+    }));
+  }
+
+  async getSellerPerformance(storeId?: string) {
+    const where: any = {
+      type: TransactionType.SALE,
+    };
+
+    if (storeId) {
+      where.storeId = storeId;
+    }
+
+    const sellers = (await this.prisma.transaction.groupBy({
+      by: ['sellerId'],
+      where,
+      _sum: {
+        totalAmount: true,
+      },
+      _count: {
+        id: true,
+      },
+    })) as unknown as SellerResult[];
+
+    const userIds = sellers.map((s) => s.sellerId);
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+    });
+
+    return sellers.map((s) => ({
+      sellerId: s.sellerId,
+      name: users.find((u) => u.id === s.sellerId)?.name || 'Unknown',
+      revenue: Number(s._sum.totalAmount || 0),
+      transactions: s._count.id,
+    }));
+  }
+}

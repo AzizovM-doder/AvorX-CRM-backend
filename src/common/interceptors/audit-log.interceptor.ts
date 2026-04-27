@@ -1,0 +1,60 @@
+import {
+  Injectable,
+  NestInterceptor,
+  ExecutionContext,
+  CallHandler,
+} from '@nestjs/common';
+import { Observable } from 'rxjs';
+import { tap } from 'rxjs/operators';
+import { PrismaService } from '../prisma/prisma.service';
+
+import { ClsService } from 'nestjs-cls';
+
+@Injectable()
+export class AuditLogInterceptor implements NestInterceptor {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cls: ClsService,
+  ) {}
+
+  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    const request = context.switchToHttp().getRequest();
+    const { method, url, body, user } = request;
+
+    if (user) {
+      this.cls.set('userId', user.id);
+      this.cls.set('user', user);
+    }
+
+    // We only audit write operations (POST, PATCH, PUT, DELETE)
+    if (['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      return next.handle();
+    }
+
+    return next.handle().pipe(
+      tap(async (data) => {
+        if (!user) return; // Only audit authenticated actions
+
+        try {
+          await this.prisma.auditLog.create({
+            data: {
+              userId: user.id || user.userId,
+              action: `${method} ${url}`,
+              entity: this.extractEntity(url),
+              entityId: body?.id || data?.id || 'N/A',
+              before: body, // Simplified for now; real before-state requires a separate query
+              after: data,
+            },
+          });
+        } catch (error) {
+          console.error('Failed to log audit:', error);
+        }
+      }),
+    );
+  }
+
+  private extractEntity(url: string): string {
+    const parts = url.split('/');
+    return parts[parts.length - 2]?.toUpperCase() || 'UNKNOWN';
+  }
+}
