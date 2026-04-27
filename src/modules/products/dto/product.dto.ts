@@ -10,7 +10,6 @@ import {
 
 export class CreateProductDto {
   @ApiProperty({ example: 'uuid-of-store', description: 'ID-и мағоза', required: false })
-  @IsUUID()
   @IsOptional()
   storeId?: string;
 

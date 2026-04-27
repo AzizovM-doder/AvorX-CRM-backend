@@ -241,10 +241,10 @@ export class AIAnalyticsService {
 
       // Fallback logic for models based on the available list for this API Key
       const modelNames = [
-        'gemini-2.5-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
         'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-pro-latest',
+        'gemini-pro',
       ];
       let lastError = null;
 
@@ -398,12 +398,12 @@ export class AIAnalyticsService {
       `;
 
       const modelNames = [
-        'gemini-2.5-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
         'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-2.5-pro',
-        'gemini-pro-latest',
+        'gemini-pro',
       ];
+      let lastError: any = null;
 
       for (const modelName of modelNames) {
         try {
@@ -430,23 +430,42 @@ export class AIAnalyticsService {
           });
 
           const result = await chat.sendMessage(userMessage);
+          const response = result.response;
+          const text = response.text();
+
+          if (!text) {
+            throw new Error('AI баргардонидани ҷавоби холӣ.');
+          }
+
           return {
-            message: result.response.text().trim(),
+            message: text.trim(),
             generatedAt: new Date(),
           };
         } catch (err) {
+          const errorMessage = err instanceof Error ? err.message : String(err);
           this.logger.warn(
-            `SuperAdmin model ${modelName} failed: ${err.message}`,
+            `SuperAdmin model ${modelName} failed: ${errorMessage}`,
           );
+          lastError = err;
           continue;
         }
       }
 
-      throw new Error('Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.');
+      throw lastError || new Error('Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.');
     } catch (error) {
-      this.logger.error('SuperAdmin Chat Error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Хатои номаълум';
+      this.logger.error('SuperAdmin Chat Error:', errorMessage);
+      
+      // Check if it's a safety block
+      if (errorMessage.includes('SAFETY') || errorMessage.includes('blocked')) {
+        return {
+          message: 'Бубахшед, ин савол аз ҷониби филтрҳои бехатарии AI маҳкам карда шуд. Лутфан саволи дигар диҳед.',
+          generatedAt: new Date(),
+        };
+      }
+
       return {
-        message: 'Хатогӣ: ' + (error.message || 'Лутфан дубора кӯшиш кунед.'),
+        message: 'Хатогӣ дар вақти коркард: ' + (errorMessage || 'Лутфан дубора кӯшиш кунед.'),
         generatedAt: new Date(),
       };
     }

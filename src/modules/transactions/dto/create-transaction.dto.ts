@@ -3,7 +3,7 @@ import { createZodDto } from 'nestjs-zod';
 
 export const CreateTransactionSchema = z.object({
   idempotencyKey: z.string().uuid(),
-  storeId: z.string().uuid().optional(),
+  storeId: z.string().optional(),
   sellerId: z.string().uuid().optional(),
   customerId: z.string().uuid().optional(),
   type: z.enum(['SALE', 'RETURN', 'DEBT_PAYMENT']),

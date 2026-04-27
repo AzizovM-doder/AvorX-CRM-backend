@@ -50,4 +50,34 @@ export class UsersService {
       },
     });
   }
+
+  async findByStore(storeId: string) {
+    return this.prisma.user.findMany({
+      where: { storeId, deletedAt: null },
+      select: {
+        id: true,
+        phone: true,
+        name: true,
+        role: true,
+      },
+    });
+  }
+
+  async createStaff(storeId: string, data: any) {
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+    return this.prisma.user.create({
+      data: {
+        ...data,
+        password: hashedPassword,
+        storeId,
+      },
+    });
+  }
+
+  async removeStaff(id: string, storeId: string) {
+    return this.prisma.user.update({
+      where: { id, storeId },
+      data: { deletedAt: new Date() },
+    });
+  }
 }

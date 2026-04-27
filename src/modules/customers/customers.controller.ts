@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
 import { CustomersService } from './customers.service';
 import {
   ApiTags,
@@ -38,5 +38,19 @@ export class CustomersController {
   @ApiResponse({ status: 400, description: 'Маълумоти нодуруст' })
   create(@CurrentUser('storeId') storeId: string, @Body() data: CreateCustomerDto) {
     return this.customersService.create(storeId, data.name, data.phone);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Навсозии маълумоти мизоҷ' })
+  @ApiResponse({ status: 200, description: 'Маълумот муваффақона нав шуд' })
+  update(@Param('id') id: string, @Body() data: Partial<CreateCustomerDto>) {
+    return this.customersService.update(id, data);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Нест кардани мизоҷ' })
+  @ApiResponse({ status: 200, description: 'Мизоҷ муваффақона нест карда шуд' })
+  remove(@Param('id') id: string) {
+    return this.customersService.remove(id);
   }
 }
