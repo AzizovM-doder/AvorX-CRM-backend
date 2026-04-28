@@ -1,73 +1,62 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Patch,
-  UseGuards,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PromoService } from './promo.service';
+import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RequireRole } from '../auth/decorators/roles.decorator';
-import { Role } from '@prisma/client';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiBearerAuth,
-  ApiResponse,
-  ApiQuery,
-} from '@nestjs/swagger';
-import { CreatePromoDto } from './dto/promo.dto';
-
-import { CurrentUser } from '../auth/decorators/current-user.decorator';
-
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
-import { FeatureAccessGuard } from '../auth/guards/feature.guard';
-import { FeatureGate } from '../auth/decorators/feature.decorator';
-
-@ApiTags('Promo Codes')
+@ApiTags('Промокодҳо')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, FeatureAccessGuard)
-@FeatureGate('PROMO_CODES')
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('promo')
 export class PromoController {
   constructor(private readonly promoService: PromoService) {}
 
-  @Get('validate')
-  @ApiOperation({ summary: 'Санҷиши промокод' })
-  @ApiQuery({ name: 'code', type: String, description: 'Коди промо' })
-  @ApiResponse({ status: 200, description: 'Маълумот дар бораи промокод' })
-  async validate(@Query('code') code: string) {
-    return this.promoService.validateCode(code);
+  @Post()
+  @Roles('SUPERADMIN', 'MANAGER')
+  @ApiOperation({ summary: 'Эҷод кардани промокоди нав' })
+  create(@Body() dto: CreatePromoDto, @Req() req: any) {
+    const storeId = req.user.storeId; // Inferred from JWT
+    return this.promoService.create(storeId, dto);
   }
 
   @Get()
-  @RequireRole(Role.SUPERADMIN)
-  @ApiOperation({ summary: 'Рӯйхати ҳамаи промокодҳо (SuperAdmin)' })
-  @ApiResponse({ status: 200, description: 'Рӯйхати промокодҳо' })
-  async findAll() {
-    return this.promoService.findAll();
+  @Roles('SUPERADMIN', 'MANAGER')
+  @ApiOperation({ summary: 'Дарёфти ҳамаи промокодҳо (барои мағоза филтр мешавад)' })
+  findAll(@Req() req: any) {
+    const storeId = req.user.role === 'SUPERADMIN' ? undefined : req.user.storeId;
+    return this.promoService.findAll(storeId);
   }
 
-  @Post()
-  @RequireRole(Role.SUPERADMIN)
-  @ApiOperation({ summary: 'Сохтани промокоди нав (SuperAdmin)' })
-  @ApiResponse({ status: 201, description: 'Промокод муваффақона сохта шуд' })
-  async create(@Body() data: CreatePromoDto) {
-    return this.promoService.create({
-      ...data,
-      expiresAt: new Date(data.expiresAt),
-    });
+  @Get(':id')
+  @Roles('SUPERADMIN', 'MANAGER')
+  findOne(@Param('id') id: string) {
+    return this.promoService.findOne(id);
+  }
+
+  @Patch(':id')
+  @Roles('SUPERADMIN', 'MANAGER')
+  update(@Param('id') id: string, @Body() dto: UpdatePromoDto) {
+    return this.promoService.update(id, dto);
   }
 
   @Patch(':id/toggle')
-  @RequireRole(Role.SUPERADMIN)
-  @ApiOperation({ summary: 'Фаъол/Ғайрифаъол кардани промокод (SuperAdmin)' })
-  @ApiResponse({ status: 200, description: 'Ҳолати промокод нав шуд' })
-  async toggle(@Param('id') id: string) {
-    return this.promoService.toggleActive(id);
+  @Roles('SUPERADMIN', 'MANAGER')
+  toggle(@Param('id') id: string) {
+    return this.promoService.toggle(id);
+  }
+
+  @Post('validate')
+  @ApiOperation({ summary: 'Санҷиши эътибори промокод' })
+  validate(@Body('code') code: string, @Req() req: any) {
+    const storeId = req.user.storeId;
+    return this.promoService.validateCode(code, storeId);
+  }
+
+  @Delete(':id')
+  @Roles('SUPERADMIN', 'MANAGER')
+  remove(@Param('id') id: string) {
+    return this.promoService.remove(id);
   }
 }

@@ -22,6 +22,54 @@ export class PrismaService
     super({ adapter });
     // Store pool reference for cleanup
     (this as any)._pool = pool;
+
+    return this.extendClient();
+  }
+
+  private extendClient() {
+    const cls = this.cls;
+
+    return this.$extends({
+      query: {
+        $allModels: {
+          async $allOperations({ model, operation, args, query }) {
+            console.log(`Prisma Op: ${operation} on ${model}`);
+            const skipModels = ['Store', 'User', 'RolePermission', 'SubscriptionPlan', 'Subscription', 'AuditLog'];
+            if (skipModels.includes(model)) {
+              return query(args);
+            }
+
+            const tenantId = cls.get('tenantId');
+
+            if (tenantId) {
+              // Automatic filter for READ operations
+              if (['findMany', 'findFirst', 'findUnique', 'count', 'aggregate', 'groupBy'].includes(operation)) {
+                const anyArgs = args as any;
+                anyArgs.where = { ...anyArgs.where, storeId: tenantId };
+              }
+
+              // Automatic injection for CREATE
+              if (operation === 'create' || operation === 'createMany') {
+                const anyArgs = args as any;
+                if (Array.isArray(anyArgs.data)) {
+                  anyArgs.data = anyArgs.data.map((item: any) => ({ ...item, storeId: tenantId }));
+                } else if (anyArgs.data) {
+                  anyArgs.data = { ...anyArgs.data, storeId: tenantId };
+                }
+              }
+
+              // Automatic filter for UPDATE/DELETE
+              if (['update', 'updateMany', 'delete', 'deleteMany', 'upsert'].includes(operation)) {
+                const anyArgs = args as any;
+                anyArgs.where = { ...anyArgs.where, storeId: tenantId };
+              }
+            }
+
+            return query(args);
+          },
+        },
+      },
+    }) as unknown as this;
   }
 
   async onModuleInit() {
@@ -44,12 +92,14 @@ export class PrismaService
     after?: object;
   }) {
     const userId = this.cls.get<string>('userId');
+    const storeId = this.cls.get<string>('tenantId');
     if (!userId) return;
 
     try {
-      await this.auditLog.create({
+      await (this.auditLog as any).create({
         data: {
           userId,
+          storeId,
           action: params.action,
           entity: params.entity,
           entityId: params.entityId,

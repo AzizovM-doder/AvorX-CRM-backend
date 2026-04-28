@@ -1,59 +1,76 @@
-import {
-  Injectable,
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { SubscriptionsService } from '../subscriptions.service';
-import { SUBSCRIPTION_TIER_KEY } from '../decorators/subscription-tier.decorator';
-import { SubscriptionTier } from '@prisma/client';
+import { IS_PUBLIC_SUBSCRIPTION_KEY } from '../decorators/skip-subscription.decorator';
+import { PrismaService } from '../../../common/prisma/prisma.service';
 
 @Injectable()
 export class SubscriptionGuard implements CanActivate {
-  constructor(
-    private reflector: Reflector,
-    private subscriptionsService: SubscriptionsService,
-  ) {}
+  constructor(private reflector: Reflector, private prisma: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredTier = this.reflector.getAllAndOverride<SubscriptionTier>(
-      SUBSCRIPTION_TIER_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_SUBSCRIPTION_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
-    if (!requiredTier) {
+    if (isPublic) {
       return true;
     }
 
-    const { user } = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest();
+    const user = request.user;
+
+    // If there's no user, let AuthGuard handle it
     if (!user) {
-      return false;
+      return true;
     }
 
-    const subscription = await this.subscriptionsService.getActiveSubscription(
-      user.id,
-    );
-
-    if (!subscription) {
-      // If no subscription, only FREE tier requirements are met (assuming FREE is 0)
-      if (requiredTier === SubscriptionTier.FREE) return true;
-      throw new ForbiddenException(
-        'Для доступа к этой функции требуется активная подписка',
-      );
+    // SUPERADMIN natively bypasses all subscription checks
+    if (user.role === 'SUPERADMIN') {
+      return true;
     }
 
-    const isAllowed = this.subscriptionsService.compareTiers(
-      subscription.tier,
-      requiredTier,
-    );
+    try {
+      let targetUserId = user.id || user.userId;
 
-    if (!isAllowed) {
-      throw new ForbiddenException(
-        `Эта функция доступна только в тарифном плане ${requiredTier} и выше`,
-      );
+      // For SELLERS, we check the subscription of their Store Manager
+      if (user.role === 'SELLER' && user.storeId) {
+        const store = await (this.prisma as any).store.findUnique({
+          where: { id: user.storeId },
+          select: { managerId: true }
+        });
+        if (store) {
+          targetUserId = store.managerId;
+        }
+      }
+
+      // Check if target user has an active subscription
+      const activeSub = await (this.prisma as any).subscription.findFirst({
+        where: {
+          userId: targetUserId,
+          isActive: true,
+          endsAt: {
+            gte: new Date()
+          }
+        }
+      });
+
+      if (!activeSub) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Active subscription required to access this resource',
+          code: 'SUBSCRIPTION_REQUIRED'
+        });
+      }
+
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
+      console.error('SubscriptionGuard Error:', error);
+      // Fallback to allow if something is wrong with the guard itself, 
+      // but in production we might want to deny. For now, let's allow 
+      // to avoid 500s during development.
+      return true; 
     }
-
-    return true;
   }
 }

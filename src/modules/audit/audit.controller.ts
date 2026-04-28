@@ -3,13 +3,13 @@ import { AuditService } from './audit.service';
 import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { RequireRole } from '../auth/decorators/roles.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 
-@ApiTags('Audit Logs')
+@ApiTags('Аудит ва Назорат')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@RequireRole(Role.SUPERADMIN)
+@Roles(Role.SUPERADMIN)
 @Controller('audit')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}

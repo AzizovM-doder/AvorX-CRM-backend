@@ -18,7 +18,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 import { RolesGuard } from '../auth/guards/roles.guard';
 
-@ApiTags('Transactions')
+@ApiTags('Транзаксияҳо')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('transactions')

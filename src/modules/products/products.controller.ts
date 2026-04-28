@@ -23,18 +23,23 @@ import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { RequireRole } from '../auth/decorators/roles.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 
-@ApiTags('Products')
+import { LimitsGuard } from '../subscriptions/guards/limits.guard';
+import { CheckLimit } from '../subscriptions/decorators/check-limit.decorator';
+import { LimitType } from '../subscriptions/constants/limits.constant';
+
+@ApiTags('Маҳсулот')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, LimitsGuard)
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Post()
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
+  @CheckLimit(LimitType.PRODUCTS)
   @ApiOperation({ summary: 'Илова кардани маҳсулоти нав' })
   @ApiResponse({ status: 201, description: 'Маҳсулот муваффақона илова шуд' })
   create(@CurrentUser('storeId') storeId: string, @Body() data: CreateProductDto) {

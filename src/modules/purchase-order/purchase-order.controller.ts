@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { POStatus } from '@prisma/client';
 
-@ApiTags('purchase-orders')
+@ApiTags('Фармоишҳои харид')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('purchase-orders')
@@ -12,19 +12,19 @@ export class PurchaseOrderController {
   constructor(private readonly poService: PurchaseOrderService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all purchase orders for a store' })
+  @ApiOperation({ summary: 'Рӯйхати ҳамаи фармоишҳои харид барои мағоза' })
   findAll(@Query('storeId') storeId: string) {
     return this.poService.findAll(storeId);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get purchase order by ID' })
+  @ApiOperation({ summary: 'Дарёфти фармоиши харид бо ID' })
   findOne(@Param('id') id: string, @Query('storeId') storeId: string) {
     return this.poService.findOne(id, storeId);
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create an idempotent purchase order' })
+  @ApiOperation({ summary: 'Эҷод кардани фармоиши хариди идемпотентӣ' })
   create(
     @Query('storeId') storeId: string, 
     @Body() data: { supplierId: string; idempotencyKey: string; items: { productId: string; quantity: number; costPrice: number }[] }
@@ -33,7 +33,7 @@ export class PurchaseOrderController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Update a draft purchase order' })
+  @ApiOperation({ summary: 'Навсозии лоиҳаи (draft) фармоиши харид' })
   update(
     @Param('id') id: string,
     @Query('storeId') storeId: string, 
@@ -43,13 +43,13 @@ export class PurchaseOrderController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a draft purchase order' })
+  @ApiOperation({ summary: 'Нест кардани лоиҳаи фармоиши харид' })
   remove(@Param('id') id: string, @Query('storeId') storeId: string) {
     return this.poService.remove(id, storeId);
   }
 
   @Put(':id/status')
-  @ApiOperation({ summary: 'Update status of a purchase order (e.g. RECEIVE it)' })
+  @ApiOperation({ summary: 'Навсозии ҳолати фармоиши харид (масалан, ҚАБУЛ КАРДАН)' })
   updateStatus(
     @Param('id') id: string, 
     @Query('storeId') storeId: string, 

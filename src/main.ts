@@ -1,8 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
-import { PrismaService } from './common/prisma/prisma.service';
-import { ClsService } from 'nestjs-cls';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
@@ -12,22 +10,26 @@ async function bootstrap() {
   // Industrial Standards: Versioned API and Audit Logging
   app.setGlobalPrefix('api/v1');
 
+  // Global Exception Filter for better debugging
+  app.useGlobalFilters(new AllExceptionsFilter());
+
   // Swagger Configuration
   const config = new DocumentBuilder()
     .setTitle('AvorX CRM API')
-    .setDescription('The AvorX Industrial CRM API documentation')
-    .setVersion('1.0')
+    .setDescription('Ҳуҷҷатгузории расмии API барои системаи AvorX. Ин интерфейс барои идоракунии мағозаҳо, обунаҳо ва амалиётҳои молиявӣ истифода мешавад.')
+    .setVersion('3.0')
     .addBearerAuth()
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: {
+      tagsSorter: 'alpha',
+      operationsSorter: 'alpha',
+    },
+  });
 
-  const prismaService = app.get(PrismaService);
-  const clsService = app.get(ClsService);
-  app.useGlobalInterceptors(new AuditLogInterceptor(prismaService, clsService));
-
-  const port = process.env.PORT ?? 3000;
+  const port = process.env.PORT ?? 3001;
   await app.listen(port);
   console.log(`Backend is running on: http://localhost:${port}/api/v1`);
   console.log(`Swagger documentation: http://localhost:${port}/api/docs`);

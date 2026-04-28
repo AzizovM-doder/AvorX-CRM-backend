@@ -4,8 +4,10 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { SkipSubscriptionCheck } from '../subscriptions/decorators/skip-subscription.decorator';
 
-@ApiTags('Auth')
+@ApiTags('Аутентификатсия')
+@SkipSubscriptionCheck()
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}

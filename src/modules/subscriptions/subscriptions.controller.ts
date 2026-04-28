@@ -18,12 +18,55 @@ import { ActivateSubscriptionDto } from './dto/subscription.dto';
 
 import { CurrentUser, type UserPayload } from '../auth/decorators/current-user.decorator';
 
-@ApiTags('Subscriptions')
+import { LimitsService } from './limits.service';
+import { LimitType } from './constants/limits.constant';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { SkipSubscriptionCheck } from './decorators/skip-subscription.decorator';
+
+@ApiTags('Обунаҳо')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
+@SkipSubscriptionCheck()
 @Controller('subscriptions')
 export class SubscriptionsController {
-  constructor(private readonly subscriptionsService: SubscriptionsService) {}
+  constructor(
+    private readonly subscriptionsService: SubscriptionsService,
+    private readonly limitsService: LimitsService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Get('my-limits')
+  @ApiOperation({ summary: 'Гирифтани ҳолати лимитҳои тариф' })
+  async getMyLimits(@CurrentUser() user: UserPayload) {
+    const storeId = user.storeId;
+    if (!storeId) return null;
+
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { managerId: true },
+    });
+
+    if (!store) {
+      return {
+        products: { current: 0, limit: 0 },
+        users: { current: 0, limit: 0 },
+        tier: 'FREE',
+      };
+    }
+
+    const sub = await this.subscriptionsService.getActiveSubscription(store.managerId);
+    const tier = sub?.tier || 'FREE';
+    const limits = this.limitsService.getLimits(tier as any);
+
+    const productsCount = await this.limitsService.getStoreUsage(storeId, LimitType.PRODUCTS);
+    const usersCount = await this.limitsService.getStoreUsage(storeId, LimitType.USERS);
+
+    return {
+      products: { current: productsCount, limit: limits.maxProducts },
+      users: { current: usersCount, limit: limits.maxUsers },
+      tier,
+    };
+  }
 
   @Get('current')
   @ApiOperation({ summary: 'Маълумот дар бораи обунаи ҷорӣ' })
@@ -32,12 +75,21 @@ export class SubscriptionsController {
     description: 'Ҳолати обуна ва дастрасӣ ба функсияҳо',
   })
   async getCurrent(@CurrentUser() user: UserPayload) {
-    const sub = await this.subscriptionsService.getActiveSubscription(
-      user.userId,
-    );
-    const features = await this.subscriptionsService.getUserFeatureAccess(
-      user.userId,
-    );
+    let targetUserId = user.userId;
+
+    // For SELLERS, we check the subscription of their Store Manager
+    if (user.role === 'SELLER' && user.storeId) {
+      const store = await this.prisma.store.findUnique({
+        where: { id: user.storeId },
+        select: { managerId: true }
+      });
+      if (store) {
+        targetUserId = store.managerId;
+      }
+    }
+
+    const sub = await this.subscriptionsService.getActiveSubscription(targetUserId);
+    const features = await this.subscriptionsService.getUserFeatureAccess(targetUserId);
 
     return {
       subscription: sub,
@@ -54,5 +106,32 @@ export class SubscriptionsController {
       body.tier,
       body.days,
     );
+  }
+
+  @Post('requests')
+  @ApiOperation({ summary: 'Ирсоли дархости нав барои обуна' })
+  async requestSubscription(@CurrentUser() user: UserPayload) {
+    const existing = await this.prisma.subscriptionRequest.findFirst({
+      where: { userId: user.userId, status: 'PENDING' }
+    });
+    if (existing) {
+      throw new Error('You already have a pending request.');
+    }
+    
+    return this.prisma.subscriptionRequest.create({
+      data: {
+        userId: user.userId,
+        storeId: user.storeId || null,
+      }
+    });
+  }
+
+  @Get('requests/my')
+  @ApiOperation({ summary: 'Дарёфти дархостҳои обунаи ман' })
+  async getMyRequests(@CurrentUser() user: UserPayload) {
+    return this.prisma.subscriptionRequest.findMany({
+      where: { userId: user.userId },
+      orderBy: { createdAt: 'desc' }
+    });
   }
 }

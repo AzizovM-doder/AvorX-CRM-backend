@@ -125,15 +125,48 @@ async function main() {
       await prisma.promoCode.upsert({
         where: { code: promo.code },
         update: {},
-        create: promo,
+        create: {
+          ...promo,
+          storeId: store.id
+        },
       });
     }
     console.log('✅ Promo Codes created');
 
-    // 8. Create Transactions for Analytics
+    // 8. Create Subscriptions for Managers
+    console.log('💳 Creating subscriptions...');
+    const manager = await prisma.user.findUnique({ where: { phone: '900000002' } });
+    const seller = await prisma.user.findFirst({ where: { role: 'SELLER' } });
+
+    const proPlan = await prisma.subscriptionPlan.upsert({
+      where: { name: 'PRO' },
+      update: {},
+      create: {
+        name: 'PRO',
+        price: 299.00,
+        description: 'Маҷмӯи пурраи имкониятҳо',
+        features: ['POS', 'INVENTORY', 'ANALYTICS', 'REPORTS', 'CUSTOMERS', 'SUPPLIERS', 'PROCUREMENT'],
+        tier: 'PRO',
+        color: 'amber',
+        isPopular: true
+      }
+    });
+
+    await prisma.subscription.create({
+      data: {
+        userId: manager.id,
+        planId: proPlan.id,
+        tier: 'PRO',
+        startsAt: new Date(),
+        endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
+        isActive: true
+      }
+    });
+    console.log('✅ Subscription created for Manager');
+
+    // 9. Create Transactions for Analytics
     console.log('📊 Seeding Transactions for Analytics...');
     const allProducts = await prisma.product.findMany({ where: { storeId: store.id } });
-    const seller = await prisma.user.findFirst({ where: { role: 'SELLER' } });
     
     // Create 50 random transactions across the last 30 days
     for (let i = 0; i < 50; i++) {

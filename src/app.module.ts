@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -20,6 +20,16 @@ import { AIAnalyticsModule } from './modules/ai-analytics/ai-analytics.module';
 import { UsersModule } from './modules/users/users.module';
 import { SupplierModule } from './modules/supplier/supplier.module';
 import { PurchaseOrderModule } from './modules/purchase-order/purchase-order.module';
+import { TenantModule } from './modules/tenant/tenant.module';
+import { SuperAdminModule } from './modules/superadmin/superadmin.module';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
+import { RolePermissionsModule } from './modules/role-permissions/role-permissions.module';
+
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { SubscriptionGuard } from './modules/subscriptions/guards/subscription.guard';
+import { TenantMiddleware } from './common/middleware/tenant.middleware';
+import { JwtModule } from '@nestjs/jwt';
+import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 
 @Module({
   imports: [
@@ -27,6 +37,10 @@ import { PurchaseOrderModule } from './modules/purchase-order/purchase-order.mod
     ClsModule.forRoot({
       global: true,
       middleware: { mount: true },
+    }),
+    JwtModule.register({
+      global: true,
+      secret: process.env.JWT_SECRET || 'fallback_secret',
     }),
     TelegrafModule.forRootAsync({
       inject: [ConfigService],
@@ -52,23 +66,40 @@ import { PurchaseOrderModule } from './modules/purchase-order/purchase-order.mod
       },
     }),
     CommonModule,
-    // QueueModule,
     ProductsModule,
     TransactionsModule,
     AuthModule,
     CustomersModule,
     SubscriptionsModule,
-    PromoModule,
     AnalyticsModule,
-    ReportsModule,
     AuditModule,
     TelegramModule,
     AIAnalyticsModule,
     UsersModule,
     SupplierModule,
     PurchaseOrderModule,
+    TenantModule,
+    ReportsModule,
+    SuperAdminModule,
+    SubscriptionModule,
+    PromoModule,
+    RolePermissionsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: SubscriptionGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditLogInterceptor,
+    },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(TenantMiddleware).forRoutes('*');
+  }
+}

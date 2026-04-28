@@ -11,7 +11,7 @@ import { CreateCustomerDto } from './dto/customer.dto';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
-@ApiTags('Customers')
+@ApiTags('Мизоҷон')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('customers')

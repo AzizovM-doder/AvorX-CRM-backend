@@ -3,14 +3,14 @@ import { AnalyticsService } from './analytics.service';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { RequireRole } from '../auth/decorators/roles.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 import { FeatureAccessGuard } from '../auth/guards/feature.guard';
 import { FeatureGate } from '../auth/decorators/feature.decorator';
 
-@ApiTags('Analytics')
+@ApiTags('Аналитика')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard, FeatureAccessGuard)
 @FeatureGate('ANALYTICS')
@@ -19,7 +19,7 @@ export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
   @Get('summary')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Маълумоти умумии оморӣ' })
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
@@ -37,7 +37,7 @@ export class AnalyticsController {
   }
 
   @Get('trends')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Тренди фурӯш вобаста ба вақт' })
   @ApiQuery({ name: 'period', enum: ['day', 'month'], required: false })
   @ApiQuery({ name: 'limit', type: Number, required: false })
@@ -51,8 +51,8 @@ export class AnalyticsController {
   }
 
   @Get('top-products')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Top selling products' })
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Маҳсулоти аз ҳама бештар фурӯхташуда (Top products)' })
   getTopProducts(
     @CurrentUser('storeId') storeId: string,
     @Query('limit') limit: number = 10,
@@ -61,8 +61,8 @@ export class AnalyticsController {
   }
 
   @Get('seller-performance')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Sales by seller' })
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
+  @ApiOperation({ summary: 'Самаранокии фурӯшандагон' })
   getSellerPerformance(@CurrentUser('storeId') storeId: string) {
     return this.analyticsService.getSellerPerformance(storeId);
   }

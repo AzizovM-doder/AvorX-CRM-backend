@@ -1,42 +1,67 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, IsEnum, IsInt, IsOptional, IsDateString, IsBoolean } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PromoType } from '@prisma/client';
-import {
-  IsString,
-  IsNotEmpty,
-  IsEnum,
-  IsNumber,
-  IsOptional,
-  IsDateString,
-} from 'class-validator';
 
 export class CreatePromoDto {
-  @ApiProperty({ example: 'SUMMER20', description: 'Коди промо' })
+  @ApiProperty({ example: 'SUMMER2026', description: 'The promo code string' })
   @IsString()
   @IsNotEmpty()
   code: string;
 
-  @ApiProperty({
-    enum: PromoType,
-    example: PromoType.PERCENT,
-    description: 'Намуди тахфиф',
-  })
+  @ApiProperty({ enum: PromoType, example: PromoType.PERCENT, description: 'Type of the promo' })
   @IsEnum(PromoType)
+  @IsNotEmpty()
   type: PromoType;
 
-  @ApiProperty({ example: 20, description: 'Қимати тахфиф' })
-  @IsNumber()
+  @ApiProperty({ example: 10, description: 'The value (e.g., 10 for 10% or 10 days)' })
+  @IsInt()
+  @IsNotEmpty()
   value: number;
 
-  @ApiProperty({ example: '2026-12-31', description: 'Санаи ба охир расидан' })
-  @IsDateString()
-  expiresAt: string;
-
-  @ApiProperty({
-    example: 100,
-    description: 'Лимити истифода',
-    required: false,
-  })
-  @IsNumber()
+  @ApiPropertyOptional({ example: 100, description: 'Maximum times this code can be used' })
+  @IsInt()
   @IsOptional()
   maxUses?: number;
+
+  @ApiProperty({ example: '2026-12-31T23:59:59.999Z', description: 'Expiration date' })
+  @IsDateString()
+  @IsNotEmpty()
+  expiresAt: string;
+
+  @ApiPropertyOptional({ example: true, description: 'Is the promo active?' })
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
+}
+
+export class UpdatePromoDto {
+  @ApiPropertyOptional({ example: 'SUMMER2026' })
+  @IsString()
+  @IsOptional()
+  code?: string;
+
+  @ApiPropertyOptional({ enum: PromoType })
+  @IsEnum(PromoType)
+  @IsOptional()
+  type?: PromoType;
+
+  @ApiPropertyOptional({ example: 10 })
+  @IsInt()
+  @IsOptional()
+  value?: number;
+
+  @ApiPropertyOptional({ example: 100 })
+  @IsInt()
+  @IsOptional()
+  maxUses?: number;
+
+  @ApiPropertyOptional({ example: '2026-12-31T23:59:59.999Z' })
+  @IsDateString()
+  @IsOptional()
+  expiresAt?: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 }

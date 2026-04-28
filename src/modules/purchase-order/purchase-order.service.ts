@@ -125,6 +125,7 @@ export class PurchaseOrderService {
         await tx.auditLog.create({
           data: {
             userId,
+            storeId,
             action: 'RECEIVE_PO',
             entity: 'PURCHASE_ORDER',
             entityId: id,

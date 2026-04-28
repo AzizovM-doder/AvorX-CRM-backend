@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { RequireRole } from '../auth/decorators/roles.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -17,7 +17,7 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('transactions/csv')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Экспорти таърихи транзаксияҳо ба CSV' })
   @ApiQuery({ name: 'startDate', type: String })
   @ApiQuery({ name: 'endDate', type: String })
@@ -43,7 +43,7 @@ export class ReportsController {
   }
 
   @Get('daily-summary/pdf')
-  @RequireRole(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Генератсияи ҳисоботи рӯзона ба PDF' })
   @ApiQuery({ name: 'date', type: String })
   @ApiResponse({ status: 200, description: 'Ҳисоботи PDF бо муваффақият омода шуд' })
