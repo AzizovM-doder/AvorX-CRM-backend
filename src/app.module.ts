@@ -15,7 +15,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { ClsModule } from 'nestjs-cls';
 import { AuditModule } from './modules/audit/audit.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
-import { TelegrafModule } from 'nestjs-telegraf';
 import { AIAnalyticsModule } from './modules/ai-analytics/ai-analytics.module';
 import { UsersModule } from './modules/users/users.module';
 import { SupplierModule } from './modules/supplier/supplier.module';
@@ -24,6 +23,7 @@ import { TenantModule } from './modules/tenant/tenant.module';
 import { SuperAdminModule } from './modules/superadmin/superadmin.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { RolePermissionsModule } from './modules/role-permissions/role-permissions.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SubscriptionGuard } from './modules/subscriptions/guards/subscription.guard';
@@ -34,6 +34,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     ClsModule.forRoot({
       global: true,
       middleware: { mount: true },
@@ -41,31 +42,6 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET || 'fallback_secret',
-    }),
-    TelegrafModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const token = config.get('TELEGRAM_BOT_TOKEN');
-        console.log(
-          `Telegraf: Loading bot with token ${token?.substring(0, 5)}...`,
-        );
-        return {
-          token: token || '',
-          launchOptions: {
-            dropPendingUpdates: true,
-          },
-          middlewares: [
-            async (ctx, next) => {
-              try {
-                await next();
-              } catch (err) {
-                console.error('Telegraf Middleware Error:', err);
-                throw err;
-              }
-            },
-          ],
-        };
-      },
     }),
     CommonModule,
     ProductsModule,

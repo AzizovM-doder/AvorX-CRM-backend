@@ -12,6 +12,8 @@ import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { TelegramService } from '../telegram/telegram.service';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiTags,
   ApiOperation,
@@ -29,12 +31,14 @@ import { LimitType } from '../subscriptions/constants/limits.constant';
 
 @ApiTags('Корбарон')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, LimitsGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('users')
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly rolePermissionsService: RolePermissionsService,
+    private readonly telegramService: TelegramService,
+    private readonly configService: ConfigService,
   ) {}
 
   @Get('me')
@@ -47,8 +51,17 @@ export class UsersController {
   @Get('me/permissions')
   @ApiOperation({ summary: 'Дарёфти саҳифаҳои дастрас барои корбари ҷорӣ' })
   async getMyPermissions(@CurrentUser('role') role: Role) {
-    const pages = await this.rolePermissionsService.getPermissionsForRole(role);
-    return { pages };
+    try {
+      if (!role) {
+        console.warn('GetPermissions: Role is missing in request user');
+        return { pages: [] };
+      }
+      const pages = await this.rolePermissionsService.getPermissionsForRole(role);
+      return { pages };
+    } catch (error) {
+      console.error('GetPermissions Error:', error);
+      throw error; // Still throw to see it in Global Filter, but now we have more logs
+    }
   }
 
   @Patch('me')
@@ -74,6 +87,7 @@ export class UsersController {
 
   @Post('staff')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
+  @UseGuards(LimitsGuard)
   @CheckLimit(LimitType.USERS)
   @ApiOperation({ summary: 'Илова кардани корманди нав' })
   createStaff(@CurrentUser('storeId') storeId: string, @Body() data: any) {
@@ -88,5 +102,17 @@ export class UsersController {
     @Param('id') id: string,
   ) {
     return this.usersService.removeStaff(id, storeId);
+  }
+
+  @Get('telegram-link')
+  @ApiOperation({ summary: 'Дарёфти токен барои пайвастшавӣ ба Telegram' })
+  async getTelegramLink(@CurrentUser('userId') userId: string) {
+    const token = await this.telegramService.generateLinkingToken(userId);
+    const botName = this.configService.get('TELEGRAM_BOT_NAME') || 'AvorXBot';
+    console.log('Generating Telegram Link for bot:', botName);
+    return {
+      token,
+      botUrl: `https://t.me/${botName}?start=${token}`,
+    };
   }
 }

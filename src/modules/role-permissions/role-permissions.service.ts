@@ -67,6 +67,7 @@ export class RolePermissionsService implements OnModuleInit {
   }
 
   async getPermissionsForRole(role: Role) {
+    if (!role) return [];
     const permission = await this.prisma.rolePermission.findUnique({
       where: { role },
     });
