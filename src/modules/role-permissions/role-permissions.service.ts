@@ -13,10 +13,10 @@ export class RolePermissionsService implements OnModuleInit {
 
   private async seedPermissions() {
     const roles = [Role.SUPERADMIN, Role.MANAGER, Role.SELLER];
-    
+
     for (const role of roles) {
       const existing = await this.prisma.rolePermission.findUnique({
-        where: { role }
+        where: { role },
       });
 
       if (!existing) {
@@ -33,7 +33,7 @@ export class RolePermissionsService implements OnModuleInit {
             '/dashboard/analytics',
             '/dashboard/reports',
             '/dashboard/users',
-            '/dashboard/settings'
+            '/dashboard/settings',
           ];
         } else if (role === Role.MANAGER) {
           defaultPages = [
@@ -46,21 +46,21 @@ export class RolePermissionsService implements OnModuleInit {
             '/dashboard/analytics',
             '/dashboard/reports',
             '/dashboard/users',
-            '/dashboard/settings'
+            '/dashboard/settings',
           ];
         } else if (role === Role.SELLER) {
           defaultPages = [
             '/dashboard/pos',
             '/dashboard/customers',
-            '/dashboard/settings'
+            '/dashboard/settings',
           ];
         }
 
         await this.prisma.rolePermission.create({
           data: {
             role,
-            pages: defaultPages
-          }
+            pages: defaultPages,
+          },
         });
       }
     }
@@ -68,9 +68,9 @@ export class RolePermissionsService implements OnModuleInit {
 
   async getPermissionsForRole(role: Role) {
     const permission = await this.prisma.rolePermission.findUnique({
-      where: { role }
+      where: { role },
     });
-    
+
     // Always grant SuperAdmin access to everything as fallback, though it's in the DB.
     if (!permission && role === Role.SUPERADMIN) {
       return [
@@ -84,16 +84,16 @@ export class RolePermissionsService implements OnModuleInit {
         '/dashboard/analytics',
         '/dashboard/reports',
         '/dashboard/users',
-        '/dashboard/settings'
+        '/dashboard/settings',
       ];
     }
-    
+
     return permission?.pages || [];
   }
 
   async getAllPermissions() {
     return this.prisma.rolePermission.findMany({
-      orderBy: { role: 'asc' }
+      orderBy: { role: 'asc' },
     });
   }
 
@@ -101,7 +101,7 @@ export class RolePermissionsService implements OnModuleInit {
     return this.prisma.rolePermission.upsert({
       where: { role },
       update: { pages },
-      create: { role, pages }
+      create: { role, pages },
     });
   }
 }

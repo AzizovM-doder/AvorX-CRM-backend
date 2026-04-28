@@ -1,4 +1,12 @@
-import { IsString, IsNotEmpty, IsEnum, IsInt, IsOptional, IsDateString, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsDateString,
+  IsBoolean,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PromoType } from '@prisma/client';
 
@@ -8,22 +16,35 @@ export class CreatePromoDto {
   @IsNotEmpty()
   code: string;
 
-  @ApiProperty({ enum: PromoType, example: PromoType.PERCENT, description: 'Type of the promo' })
+  @ApiProperty({
+    enum: PromoType,
+    example: PromoType.PERCENT,
+    description: 'Type of the promo',
+  })
   @IsEnum(PromoType)
   @IsNotEmpty()
   type: PromoType;
 
-  @ApiProperty({ example: 10, description: 'The value (e.g., 10 for 10% or 10 days)' })
+  @ApiProperty({
+    example: 10,
+    description: 'The value (e.g., 10 for 10% or 10 days)',
+  })
   @IsInt()
   @IsNotEmpty()
   value: number;
 
-  @ApiPropertyOptional({ example: 100, description: 'Maximum times this code can be used' })
+  @ApiPropertyOptional({
+    example: 100,
+    description: 'Maximum times this code can be used',
+  })
   @IsInt()
   @IsOptional()
   maxUses?: number;
 
-  @ApiProperty({ example: '2026-12-31T23:59:59.999Z', description: 'Expiration date' })
+  @ApiProperty({
+    example: '2026-12-31T23:59:59.999Z',
+    description: 'Expiration date',
+  })
   @IsDateString()
   @IsNotEmpty()
   expiresAt: string;

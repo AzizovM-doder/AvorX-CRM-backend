@@ -62,7 +62,7 @@ export class LimitsGuard implements CanActivate {
     const isReached = await this.limitsService.isLimitReached(
       storeId,
       limitType,
-      tier as any,
+      tier,
     );
 
     if (isReached) {

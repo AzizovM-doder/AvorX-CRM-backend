@@ -16,7 +16,10 @@ import {
 } from '@nestjs/swagger';
 import { ActivateSubscriptionDto } from './dto/subscription.dto';
 
-import { CurrentUser, type UserPayload } from '../auth/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  type UserPayload,
+} from '../auth/decorators/current-user.decorator';
 
 import { LimitsService } from './limits.service';
 import { LimitType } from './constants/limits.constant';
@@ -54,12 +57,20 @@ export class SubscriptionsController {
       };
     }
 
-    const sub = await this.subscriptionsService.getActiveSubscription(store.managerId);
+    const sub = await this.subscriptionsService.getActiveSubscription(
+      store.managerId,
+    );
     const tier = sub?.tier || 'FREE';
-    const limits = this.limitsService.getLimits(tier as any);
+    const limits = this.limitsService.getLimits(tier);
 
-    const productsCount = await this.limitsService.getStoreUsage(storeId, LimitType.PRODUCTS);
-    const usersCount = await this.limitsService.getStoreUsage(storeId, LimitType.USERS);
+    const productsCount = await this.limitsService.getStoreUsage(
+      storeId,
+      LimitType.PRODUCTS,
+    );
+    const usersCount = await this.limitsService.getStoreUsage(
+      storeId,
+      LimitType.USERS,
+    );
 
     return {
       products: { current: productsCount, limit: limits.maxProducts },
@@ -81,15 +92,17 @@ export class SubscriptionsController {
     if (user.role === 'SELLER' && user.storeId) {
       const store = await this.prisma.store.findUnique({
         where: { id: user.storeId },
-        select: { managerId: true }
+        select: { managerId: true },
       });
       if (store) {
         targetUserId = store.managerId;
       }
     }
 
-    const sub = await this.subscriptionsService.getActiveSubscription(targetUserId);
-    const features = await this.subscriptionsService.getUserFeatureAccess(targetUserId);
+    const sub =
+      await this.subscriptionsService.getActiveSubscription(targetUserId);
+    const features =
+      await this.subscriptionsService.getUserFeatureAccess(targetUserId);
 
     return {
       subscription: sub,
@@ -100,7 +113,10 @@ export class SubscriptionsController {
   @Post('activate-mock')
   @ApiOperation({ summary: 'Фаъолсозии обуна (Тестӣ)' })
   @ApiResponse({ status: 201, description: 'Обуна муваффақона фаъол шуд' })
-  async activateMock(@CurrentUser() user: UserPayload, @Body() body: ActivateSubscriptionDto) {
+  async activateMock(
+    @CurrentUser() user: UserPayload,
+    @Body() body: ActivateSubscriptionDto,
+  ) {
     return this.subscriptionsService.createSubscription(
       user.userId,
       body.tier,
@@ -112,17 +128,17 @@ export class SubscriptionsController {
   @ApiOperation({ summary: 'Ирсоли дархости нав барои обуна' })
   async requestSubscription(@CurrentUser() user: UserPayload) {
     const existing = await this.prisma.subscriptionRequest.findFirst({
-      where: { userId: user.userId, status: 'PENDING' }
+      where: { userId: user.userId, status: 'PENDING' },
     });
     if (existing) {
       throw new Error('You already have a pending request.');
     }
-    
+
     return this.prisma.subscriptionRequest.create({
       data: {
         userId: user.userId,
         storeId: user.storeId || null,
-      }
+      },
     });
   }
 
@@ -131,7 +147,7 @@ export class SubscriptionsController {
   async getMyRequests(@CurrentUser() user: UserPayload) {
     return this.prisma.subscriptionRequest.findMany({
       where: { userId: user.userId },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
     });
   }
 }

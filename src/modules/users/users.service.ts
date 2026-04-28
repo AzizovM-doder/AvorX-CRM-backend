@@ -1,4 +1,8 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import * as bcrypt from 'bcrypt';
@@ -16,7 +20,9 @@ export class UsersService {
     if (dto.name) updateData.name = dto.name;
 
     if (dto.phone && dto.phone !== user.phone) {
-      const existing = await this.prisma.user.findUnique({ where: { phone: dto.phone } });
+      const existing = await this.prisma.user.findUnique({
+        where: { phone: dto.phone },
+      });
       if (existing) throw new ConflictException('Номер телефона уже занят');
       updateData.phone = dto.phone;
     }

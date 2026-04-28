@@ -1,4 +1,15 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { PurchaseOrderService } from './purchase-order.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -26,8 +37,13 @@ export class PurchaseOrderController {
   @Post()
   @ApiOperation({ summary: 'Эҷод кардани фармоиши хариди идемпотентӣ' })
   create(
-    @Query('storeId') storeId: string, 
-    @Body() data: { supplierId: string; idempotencyKey: string; items: { productId: string; quantity: number; costPrice: number }[] }
+    @Query('storeId') storeId: string,
+    @Body()
+    data: {
+      supplierId: string;
+      idempotencyKey: string;
+      items: { productId: string; quantity: number; costPrice: number }[];
+    },
   ) {
     return this.poService.create(storeId, data);
   }
@@ -36,8 +52,12 @@ export class PurchaseOrderController {
   @ApiOperation({ summary: 'Навсозии лоиҳаи (draft) фармоиши харид' })
   update(
     @Param('id') id: string,
-    @Query('storeId') storeId: string, 
-    @Body() data: { supplierId: string; items: { productId: string; quantity: number; costPrice: number }[] }
+    @Query('storeId') storeId: string,
+    @Body()
+    data: {
+      supplierId: string;
+      items: { productId: string; quantity: number; costPrice: number }[];
+    },
   ) {
     return this.poService.update(id, storeId, data);
   }
@@ -49,12 +69,14 @@ export class PurchaseOrderController {
   }
 
   @Put(':id/status')
-  @ApiOperation({ summary: 'Навсозии ҳолати фармоиши харид (масалан, ҚАБУЛ КАРДАН)' })
+  @ApiOperation({
+    summary: 'Навсозии ҳолати фармоиши харид (масалан, ҚАБУЛ КАРДАН)',
+  })
   updateStatus(
-    @Param('id') id: string, 
-    @Query('storeId') storeId: string, 
+    @Param('id') id: string,
+    @Query('storeId') storeId: string,
     @Body('status') status: POStatus,
-    @Request() req: any
+    @Request() req: any,
   ) {
     const userId = req.user?.id || req.user?.userId;
     return this.poService.updateStatus(id, storeId, status, userId);

@@ -1,6 +1,20 @@
-import { Controller, Get, Param, Query, UseGuards, Post, Body, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  UseGuards,
+  Post,
+  Body,
+  Request,
+} from '@nestjs/common';
 import { AIAnalyticsService } from './ai-analytics.service';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AIChatDto } from './dto/chat.dto';
 
@@ -11,11 +25,15 @@ import { AIChatDto } from './dto/chat.dto';
 export class AIAnalyticsController {
   constructor(private readonly aiService: AIAnalyticsService) {}
 
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Пешгӯии фурӯш барои маҳсулоти мушаххас',
-    description: 'Бо истифода аз алгоритмҳои математикӣ фурӯши эҳтимолиро барои рӯзҳои наздик ҳисоб мекунад.'
+    description:
+      'Бо истифода аз алгоритмҳои математикӣ фурӯши эҳтимолиро барои рӯзҳои наздик ҳисоб мекунад.',
   })
-  @ApiResponse({ status: 200, description: 'Пешгӯӣ бо муваффақият ҳисоб карда шуд' })
+  @ApiResponse({
+    status: 200,
+    description: 'Пешгӯӣ бо муваффақият ҳисоб карда шуд',
+  })
   @Get('forecast/:productId')
   async getForecast(
     @Param('productId') productId: string,
@@ -25,9 +43,10 @@ export class AIAnalyticsController {
     return this.aiService.predictSales(storeId, productId, days || 7);
   }
 
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Ҳолати захираҳо ва пешгӯии тамомшавии мол',
-    description: 'Маҳсулоте, ки эҳтимоли тамомшавиашон дар 10 рӯзи оянда ҳаст, нишон медиҳад.'
+    description:
+      'Маҳсулоте, ки эҳтимоли тамомшавиашон дар 10 рӯзи оянда ҳаст, нишон медиҳад.',
   })
   @ApiResponse({ status: 200, description: 'Рӯйхати маҳсулоти хатарнок' })
   @Get('inventory-health')
@@ -35,9 +54,10 @@ export class AIAnalyticsController {
     return this.aiService.getInventoryHealth(storeId);
   }
 
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Хулосаи тиҷоратӣ бо ёрии AI (Gemini)',
-    description: 'Аз AI Gemini хоҳиш мекунад, ки метрикаҳои мағозаро таҳлил карда, маслиҳати касбӣ диҳад.'
+    description:
+      'Аз AI Gemini хоҳиш мекунад, ки метрикаҳои мағозаро таҳлил карда, маслиҳати касбӣ диҳад.',
   })
   @ApiResponse({ status: 200, description: 'Хулосаи AI таҳия шуд' })
   @Get('summary')
@@ -45,9 +65,10 @@ export class AIAnalyticsController {
     return this.aiService.getPerformanceSummary(storeId);
   }
 
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Чат бо AI дар бораи маълумоти мағоза',
-    description: 'Имкон медиҳад, ки ба AI саволҳои озод дар бораи фурӯш, анбор ва фаъолияти мағоза дода шавад.'
+    description:
+      'Имкон медиҳад, ки ба AI саволҳои озод дар бораи фурӯш, анбор ва фаъолияти мағоза дода шавад.',
   })
   @ApiResponse({ status: 200, description: 'Ҷавоби AI' })
   @Post('chat')
@@ -70,7 +91,10 @@ export class AIAnalyticsController {
   }
 
   @ApiOperation({ summary: 'SuperAdmin AI chat with full system context' })
-  @ApiResponse({ status: 200, description: 'AI response with enterprise context' })
+  @ApiResponse({
+    status: 200,
+    description: 'AI response with enterprise context',
+  })
   @Post('system-chat')
   async systemChat(@Body('message') message: string) {
     return this.aiService.superAdminChat(message);

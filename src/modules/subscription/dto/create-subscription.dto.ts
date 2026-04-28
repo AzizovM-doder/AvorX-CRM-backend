@@ -4,7 +4,8 @@ import { SubscriptionTier } from '@prisma/client';
 
 export class CreateSubscriptionDto {
   @ApiProperty({
-    description: 'The unique identifier of the user (tenant) this subscription belongs to',
+    description:
+      'The unique identifier of the user (tenant) this subscription belongs to',
     example: '123e4567-e89b-12d3-a456-426614174000',
     type: String,
     format: 'uuid',

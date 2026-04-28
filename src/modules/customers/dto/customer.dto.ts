@@ -2,7 +2,11 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
 
 export class CreateCustomerDto {
-  @ApiProperty({ example: 'uuid-of-store', description: 'ID-и мағоза', required: false })
+  @ApiProperty({
+    example: 'uuid-of-store',
+    description: 'ID-и мағоза',
+    required: false,
+  })
   @IsUUID()
   @IsOptional()
   storeId?: string;

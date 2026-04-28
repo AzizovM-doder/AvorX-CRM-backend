@@ -20,9 +20,10 @@ export class AuthService {
     }
 
     // For MVP, we might have plain text in seed, but let's support bcrypt
-    const isMatch = (user.password.startsWith('$2a$') || user.password.startsWith('$2b$'))
-      ? await bcrypt.compare(pass, user.password)
-      : pass === user.password;
+    const isMatch =
+      user.password.startsWith('$2a$') || user.password.startsWith('$2b$')
+        ? await bcrypt.compare(pass, user.password)
+        : pass === user.password;
 
     if (!isMatch) {
       throw new UnauthorizedException('Телефон ё рамз нодуруст аст');
@@ -56,8 +57,8 @@ export class AuthService {
     }
 
     const userCount = await this.prisma.user.count();
-    
-    // First user is the Platform Owner (SUPERADMIN). 
+
+    // First user is the Platform Owner (SUPERADMIN).
     // Everyone else who registers publicly is a Tenant Owner (MANAGER).
     // Sellers are created internally by Managers, not via public registration.
     const assignedRole = userCount === 0 ? 'SUPERADMIN' : 'MANAGER';
@@ -83,9 +84,9 @@ export class AuthService {
           managerId: user.id,
         },
       });
-      
+
       storeId = store.id;
-      
+
       // Assign the new Manager to their Magazine
       await this.prisma.user.update({
         where: { id: user.id },

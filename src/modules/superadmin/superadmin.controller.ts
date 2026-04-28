@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Patch, Body, Param, UseGuards, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  UseGuards,
+  Query,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -40,7 +49,10 @@ export class SuperAdminController {
 
   @Get('stores')
   @ApiOperation({ summary: 'Рӯйхати ҳамаи мағозаҳо' })
-  async findAllStores(@Query('skip') skip?: string, @Query('take') take?: string) {
+  async findAllStores(
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
+  ) {
     const [items, total] = await Promise.all([
       this.prisma.store.findMany({
         skip: skip ? parseInt(skip) : 0,
@@ -50,16 +62,16 @@ export class SuperAdminController {
             select: {
               name: true,
               phone: true,
-            }
+            },
           },
           _count: {
             select: {
               transactions: true,
               sellers: true,
-            }
-          }
+            },
+          },
         },
-        orderBy: { id: 'desc' }
+        orderBy: { id: 'desc' },
       }),
       this.prisma.store.count(),
     ]);
@@ -71,13 +83,15 @@ export class SuperAdminController {
   @ApiOperation({ summary: 'Эҷод кардани мағозаи нав' })
   async createStore(@Body() dto: CreateStoreDto) {
     // 1. Find or create manager by phone
-    let manager = await this.prisma.user.findUnique({
-      where: { phone: dto.managerPhone }
+    const manager = await this.prisma.user.findUnique({
+      where: { phone: dto.managerPhone },
     });
 
     if (!manager) {
       // In a real SaaS, we would generate a temp password and send SMS
-      throw new Error('Manager with this phone not found. Please create user first.');
+      throw new Error(
+        'Manager with this phone not found. Please create user first.',
+      );
     }
 
     // 2. Create the store
@@ -85,13 +99,13 @@ export class SuperAdminController {
       data: {
         name: dto.name,
         managerId: manager.id,
-      }
+      },
     });
 
     // 3. Assign store to manager if not assigned
     await this.prisma.user.update({
       where: { id: manager.id },
-      data: { storeId: store.id }
+      data: { storeId: store.id },
     });
 
     return store;
@@ -106,7 +120,7 @@ export class SuperAdminController {
         name: dto.name,
         // Soft delete logic can be expanded here
         deletedAt: dto.isActive === false ? new Date() : null,
-      }
+      },
     });
   }
 
@@ -133,7 +147,7 @@ export class SuperAdminController {
 
     const dailyRevenue: Record<string, number> = {};
 
-    transactions.forEach(t => {
+    transactions.forEach((t) => {
       const dateStr = t.createdAt.toISOString().split('T')[0];
       if (!dailyRevenue[dateStr]) {
         dailyRevenue[dateStr] = 0;
@@ -141,7 +155,7 @@ export class SuperAdminController {
       dailyRevenue[dateStr] += Number(t.totalAmount);
     });
 
-    const data = Object.keys(dailyRevenue).map(date => ({
+    const data = Object.keys(dailyRevenue).map((date) => ({
       date,
       revenue: dailyRevenue[date],
     }));
@@ -169,22 +183,25 @@ export class SuperAdminController {
     });
 
     // Remove any null storeIds
-    const validStats = storeStats.filter(s => s.storeId !== null);
-    const storeIds = validStats.map(s => s.storeId as string);
+    const validStats = storeStats.filter((s) => s.storeId !== null);
+    const storeIds = validStats.map((s) => s.storeId);
 
     const stores = await this.prisma.store.findMany({
       where: { id: { in: storeIds } },
       select: { id: true, name: true },
     });
 
-    const storeMap = stores.reduce((acc, s) => {
-      acc[s.id] = s.name;
-      return acc;
-    }, {} as Record<string, string>);
+    const storeMap = stores.reduce(
+      (acc, s) => {
+        acc[s.id] = s.name;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 
-    return validStats.map(s => ({
+    return validStats.map((s) => ({
       storeId: s.storeId,
-      name: storeMap[s.storeId as string] || 'Unknown Store',
+      name: storeMap[s.storeId] || 'Unknown Store',
       revenue: s._sum.totalAmount || 0,
       transactions: s._count.id,
     }));
@@ -198,20 +215,23 @@ export class SuperAdminController {
         user: { select: { name: true, phone: true } },
         store: { select: { name: true } },
       },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
     });
   }
 
   @Patch('subscription-requests/:id/approve')
   @ApiOperation({ summary: 'Тасдиқи дархости обуна' })
   async approveSubscriptionRequest(@Param('id') id: string) {
-    const request = await (this.prisma as any).subscriptionRequest.findUnique({ where: { id } });
+    const request = await (this.prisma as any).subscriptionRequest.findUnique({
+      where: { id },
+    });
     if (!request) throw new Error('Request not found');
-    if (request.status !== 'PENDING') throw new Error('Request already processed');
+    if (request.status !== 'PENDING')
+      throw new Error('Request already processed');
 
     await (this.prisma as any).subscriptionRequest.update({
       where: { id },
-      data: { status: 'APPROVED' }
+      data: { status: 'APPROVED' },
     });
 
     const endsAt = new Date();
@@ -222,8 +242,8 @@ export class SuperAdminController {
         userId: request.userId,
         tier: 'MAX',
         isActive: true,
-        endsAt
-      }
+        endsAt,
+      },
     });
   }
 
@@ -232,13 +252,16 @@ export class SuperAdminController {
   async rejectSubscriptionRequest(@Param('id') id: string) {
     return (this.prisma as any).subscriptionRequest.update({
       where: { id },
-      data: { status: 'REJECTED' }
+      data: { status: 'REJECTED' },
     });
   }
 
   @Get('audit-logs')
   @ApiOperation({ summary: 'Таърихи амалҳо (Audit Logs)' })
-  async getAuditLogs(@Query('skip') skip?: string, @Query('take') take?: string) {
+  async getAuditLogs(
+    @Query('skip') skip?: string,
+    @Query('take') take?: string,
+  ) {
     const [items, total] = await Promise.all([
       (this.prisma as any).auditLog.findMany({
         skip: skip ? parseInt(skip) : 0,
@@ -247,7 +270,7 @@ export class SuperAdminController {
           user: { select: { name: true, phone: true } },
           store: { select: { name: true } },
         },
-        orderBy: { createdAt: 'desc' }
+        orderBy: { createdAt: 'desc' },
       }),
       (this.prisma as any).auditLog.count(),
     ]);
@@ -265,7 +288,7 @@ export class SuperAdminController {
       allowNewRegistrations: true,
       defaultTrialDays: 14,
       supportEmail: 'support@avorx.com',
-      version: 'v3.2.0-beta'
+      version: 'v3.2.0-beta',
     };
   }
 }

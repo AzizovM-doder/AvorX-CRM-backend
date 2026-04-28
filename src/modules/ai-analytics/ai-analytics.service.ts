@@ -248,7 +248,7 @@ export class AIAnalyticsService {
       ];
       let lastError = null;
 
-      for (let modelName of modelNames) {
+      for (const modelName of modelNames) {
         try {
           // Some environments require 'models/' prefix, some don't.
           // The SDK usually handles it, but let's be safe.
@@ -451,21 +451,30 @@ export class AIAnalyticsService {
         }
       }
 
-      throw lastError || new Error('Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.');
+      throw (
+        lastError ||
+        new Error(
+          'Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.',
+        )
+      );
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Хатои номаълум';
+      const errorMessage =
+        error instanceof Error ? error.message : 'Хатои номаълум';
       this.logger.error('SuperAdmin Chat Error:', errorMessage);
-      
+
       // Check if it's a safety block
       if (errorMessage.includes('SAFETY') || errorMessage.includes('blocked')) {
         return {
-          message: 'Бубахшед, ин савол аз ҷониби филтрҳои бехатарии AI маҳкам карда шуд. Лутфан саволи дигар диҳед.',
+          message:
+            'Бубахшед, ин савол аз ҷониби филтрҳои бехатарии AI маҳкам карда шуд. Лутфан саволи дигар диҳед.',
           generatedAt: new Date(),
         };
       }
 
       return {
-        message: 'Хатогӣ дар вақти коркард: ' + (errorMessage || 'Лутфан дубора кӯшиш кунед.'),
+        message:
+          'Хатогӣ дар вақти коркард: ' +
+          (errorMessage || 'Лутфан дубора кӯшиш кунед.'),
         generatedAt: new Date(),
       };
     }

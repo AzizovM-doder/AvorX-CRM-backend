@@ -46,7 +46,9 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const token = config.get('TELEGRAM_BOT_TOKEN');
-        console.log(`Telegraf: Loading bot with token ${token?.substring(0, 5)}...`);
+        console.log(
+          `Telegraf: Loading bot with token ${token?.substring(0, 5)}...`,
+        );
         return {
           token: token || '',
           launchOptions: {
@@ -60,8 +62,8 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
                 console.error('Telegraf Middleware Error:', err);
                 throw err;
               }
-            }
-          ]
+            },
+          ],
         };
       },
     }),

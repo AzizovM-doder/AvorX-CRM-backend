@@ -29,7 +29,11 @@ export class SupplierService {
     });
   }
 
-  async update(id: string, storeId: string, data: { name?: string; phone?: string }) {
+  async update(
+    id: string,
+    storeId: string,
+    data: { name?: string; phone?: string },
+  ) {
     await this.findOne(id, storeId);
     return this.prisma.supplier.update({
       where: { id },

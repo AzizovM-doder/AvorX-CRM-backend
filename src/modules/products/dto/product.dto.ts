@@ -9,7 +9,11 @@ import {
 } from 'class-validator';
 
 export class CreateProductDto {
-  @ApiProperty({ example: 'uuid-of-store', description: 'ID-и мағоза', required: false })
+  @ApiProperty({
+    example: 'uuid-of-store',
+    description: 'ID-и мағоза',
+    required: false,
+  })
   @IsOptional()
   storeId?: string;
 
@@ -47,7 +51,11 @@ export class CreateProductDto {
   @IsNotEmpty()
   quantity: number;
 
-  @ApiProperty({ example: 10, description: 'Ҳадди ақалли миқдор барои огоҳинома', required: false })
+  @ApiProperty({
+    example: 10,
+    description: 'Ҳадди ақалли миқдор барои огоҳинома',
+    required: false,
+  })
   @IsNumber()
   @IsOptional()
   minStock?: number;

@@ -47,13 +47,16 @@ export class LimitsService {
         return usage >= limits.maxUsers;
       case LimitType.STORES:
         // For stores, we need managerId. This method should be used carefully for STORES.
-        return false; 
+        return false;
       default:
         return false;
     }
   }
-  
-  async isStoreLimitReached(managerId: string, tier: SubscriptionTier): Promise<boolean> {
+
+  async isStoreLimitReached(
+    managerId: string,
+    tier: SubscriptionTier,
+  ): Promise<boolean> {
     const limits = this.getLimits(tier);
     const usage = await this.getManagerStoreCount(managerId);
     return usage >= limits.maxStores;

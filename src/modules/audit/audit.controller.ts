@@ -10,21 +10,31 @@ import { Role } from '@prisma/client';
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.SUPERADMIN)
-@Controller('audit')
+@Controller('superadmin/audit-logs')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   @Get()
   @ApiOperation({ summary: 'Рӯйхати амалиётҳои системавӣ (Танҳо SuperAdmin)' })
   findAll(
+    @Query('page') page?: string,
     @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
     @Query('storeId') storeId?: string,
+    @Query('userId') userId?: string,
+    @Query('entity') entity?: string,
+    @Query('action') action?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    return this.auditService.findAll(
-      limit ? parseInt(limit) : 50,
-      offset ? parseInt(offset) : 0,
+    return this.auditService.findAll({
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
       storeId,
-    );
+      userId,
+      entity,
+      action,
+      startDate,
+      endDate,
+    });
   }
 }

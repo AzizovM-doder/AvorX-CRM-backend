@@ -16,7 +16,17 @@ import { LimitsGuard } from './guards/limits.guard';
     }), */
   ],
   controllers: [SubscriptionsController],
-  providers: [SubscriptionsService, SubscriptionGuard, LimitsService, LimitsGuard],
-  exports: [SubscriptionsService, SubscriptionGuard, LimitsService, LimitsGuard],
+  providers: [
+    SubscriptionsService,
+    SubscriptionGuard,
+    LimitsService,
+    LimitsGuard,
+  ],
+  exports: [
+    SubscriptionsService,
+    SubscriptionGuard,
+    LimitsService,
+    LimitsGuard,
+  ],
 })
 export class SubscriptionsModule {}

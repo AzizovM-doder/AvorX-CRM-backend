@@ -36,7 +36,8 @@ export class AuditLogInterceptor implements NestInterceptor {
         if (!user) return; // Only audit authenticated actions
 
         try {
-          const storeId = request.headers['x-tenant-id'] || request.user?.storeId || null;
+          const storeId =
+            request.headers['x-tenant-id'] || request.user?.storeId || null;
           await this.prisma.auditLog.create({
             data: {
               userId: user.id || user.userId,

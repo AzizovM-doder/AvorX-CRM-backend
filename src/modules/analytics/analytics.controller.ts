@@ -1,6 +1,12 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -23,7 +29,10 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Маълумоти умумии оморӣ' })
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
-  @ApiResponse({ status: 200, description: 'Маълумот бо муваффақият дарёфт шуд' })
+  @ApiResponse({
+    status: 200,
+    description: 'Маълумот бо муваффақият дарёфт шуд',
+  })
   getSummary(
     @CurrentUser('storeId') storeId: string,
     @Query('startDate') startDate?: string,
@@ -52,7 +61,9 @@ export class AnalyticsController {
 
   @Get('top-products')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Маҳсулоти аз ҳама бештар фурӯхташуда (Top products)' })
+  @ApiOperation({
+    summary: 'Маҳсулоти аз ҳама бештар фурӯхташуда (Top products)',
+  })
   getTopProducts(
     @CurrentUser('storeId') storeId: string,
     @Query('limit') limit: number = 10,

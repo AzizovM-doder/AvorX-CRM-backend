@@ -34,7 +34,14 @@ export class PrismaService
         $allModels: {
           async $allOperations({ model, operation, args, query }) {
             console.log(`Prisma Op: ${operation} on ${model}`);
-            const skipModels = ['Store', 'User', 'RolePermission', 'SubscriptionPlan', 'Subscription', 'AuditLog'];
+            const skipModels = [
+              'Store',
+              'User',
+              'RolePermission',
+              'SubscriptionPlan',
+              'Subscription',
+              'AuditLog',
+            ];
             if (skipModels.includes(model)) {
               return query(args);
             }
@@ -43,7 +50,16 @@ export class PrismaService
 
             if (tenantId) {
               // Automatic filter for READ operations
-              if (['findMany', 'findFirst', 'findUnique', 'count', 'aggregate', 'groupBy'].includes(operation)) {
+              if (
+                [
+                  'findMany',
+                  'findFirst',
+                  'findUnique',
+                  'count',
+                  'aggregate',
+                  'groupBy',
+                ].includes(operation)
+              ) {
                 const anyArgs = args as any;
                 anyArgs.where = { ...anyArgs.where, storeId: tenantId };
               }
@@ -52,14 +68,25 @@ export class PrismaService
               if (operation === 'create' || operation === 'createMany') {
                 const anyArgs = args as any;
                 if (Array.isArray(anyArgs.data)) {
-                  anyArgs.data = anyArgs.data.map((item: any) => ({ ...item, storeId: tenantId }));
+                  anyArgs.data = anyArgs.data.map((item: any) => ({
+                    ...item,
+                    storeId: tenantId,
+                  }));
                 } else if (anyArgs.data) {
                   anyArgs.data = { ...anyArgs.data, storeId: tenantId };
                 }
               }
 
               // Automatic filter for UPDATE/DELETE
-              if (['update', 'updateMany', 'delete', 'deleteMany', 'upsert'].includes(operation)) {
+              if (
+                [
+                  'update',
+                  'updateMany',
+                  'delete',
+                  'deleteMany',
+                  'upsert',
+                ].includes(operation)
+              ) {
                 const anyArgs = args as any;
                 anyArgs.where = { ...anyArgs.where, storeId: tenantId };
               }

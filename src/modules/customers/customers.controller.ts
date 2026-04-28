@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CustomersService } from './customers.service';
 import {
   ApiTags,
@@ -19,9 +29,10 @@ export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Get()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Рӯйхати мизоҷон',
-    description: 'Рӯйхати ҳамаи мизоҷони мағозаи ҷорӣ бо нишон додани маблағи қарзи умумӣ.'
+    description:
+      'Рӯйхати ҳамаи мизоҷони мағозаи ҷорӣ бо нишон додани маблағи қарзи умумӣ.',
   })
   @ApiResponse({ status: 200, description: 'Рӯйхати мизоҷони мағоза' })
   @ApiResponse({ status: 401, description: 'Авторизатсия талаб карда мешавад' })
@@ -30,13 +41,17 @@ export class CustomersController {
   }
 
   @Post()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Сохтани мизоҷи нав',
-    description: 'Мизоҷи навро ба мағоза илова мекунад. Барои назорати қарзҳо муҳим аст.'
+    description:
+      'Мизоҷи навро ба мағоза илова мекунад. Барои назорати қарзҳо муҳим аст.',
   })
   @ApiResponse({ status: 201, description: 'Мизоҷ муваффақона сохта шуд' })
   @ApiResponse({ status: 400, description: 'Маълумоти нодуруст' })
-  create(@CurrentUser('storeId') storeId: string, @Body() data: CreateCustomerDto) {
+  create(
+    @CurrentUser('storeId') storeId: string,
+    @Body() data: CreateCustomerDto,
+  ) {
     return this.customersService.create(storeId, data.name, data.phone);
   }
 

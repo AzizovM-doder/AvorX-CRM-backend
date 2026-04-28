@@ -14,7 +14,7 @@ export class TenantMiddleware implements NestMiddleware {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
       try {
-        const payload = this.jwtService.decode(token) as any;
+        const payload = this.jwtService.decode(token);
         if (payload) {
           this.cls.set('tenantId', payload.storeId);
           this.cls.set('userId', payload.sub);

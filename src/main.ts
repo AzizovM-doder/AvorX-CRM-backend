@@ -16,7 +16,9 @@ async function bootstrap() {
   // Swagger Configuration
   const config = new DocumentBuilder()
     .setTitle('AvorX CRM API')
-    .setDescription('Ҳуҷҷатгузории расмии API барои системаи AvorX. Ин интерфейс барои идоракунии мағозаҳо, обунаҳо ва амалиётҳои молиявӣ истифода мешавад.')
+    .setDescription(
+      'Ҳуҷҷатгузории расмии API барои системаи AvorX. Ин интерфейс барои идоракунии мағозаҳо, обунаҳо ва амалиётҳои молиявӣ истифода мешавад.',
+    )
     .setVersion('3.0')
     .addBearerAuth()
     .build();

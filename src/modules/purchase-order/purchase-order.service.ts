@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { POStatus, Prisma } from '@prisma/client';
 
@@ -23,7 +27,14 @@ export class PurchaseOrderService {
     return po;
   }
 
-  async create(storeId: string, data: { supplierId: string; idempotencyKey: string; items: { productId: string; quantity: number; costPrice: number }[] }) {
+  async create(
+    storeId: string,
+    data: {
+      supplierId: string;
+      idempotencyKey: string;
+      items: { productId: string; quantity: number; costPrice: number }[];
+    },
+  ) {
     // Idempotency check
     const existing = await this.prisma.purchaseOrder.findUnique({
       where: { idempotencyKey: data.idempotencyKey },
@@ -31,7 +42,10 @@ export class PurchaseOrderService {
     });
     if (existing) return existing;
 
-    const totalAmount = data.items.reduce((sum, item) => sum + (item.quantity * item.costPrice), 0);
+    const totalAmount = data.items.reduce(
+      (sum, item) => sum + item.quantity * item.costPrice,
+      0,
+    );
 
     return this.prisma.purchaseOrder.create({
       data: {
@@ -41,7 +55,7 @@ export class PurchaseOrderService {
         totalAmount,
         status: POStatus.DRAFT,
         items: {
-          create: data.items.map(item => ({
+          create: data.items.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
             costPrice: item.costPrice,
@@ -52,13 +66,25 @@ export class PurchaseOrderService {
     });
   }
 
-  async update(id: string, storeId: string, data: { supplierId: string; items: { productId: string; quantity: number; costPrice: number }[] }) {
+  async update(
+    id: string,
+    storeId: string,
+    data: {
+      supplierId: string;
+      items: { productId: string; quantity: number; costPrice: number }[];
+    },
+  ) {
     const po = await this.findOne(id, storeId);
     if (po.status !== POStatus.DRAFT) {
-      throw new BadRequestException('Only DRAFT purchase orders can be updated');
+      throw new BadRequestException(
+        'Only DRAFT purchase orders can be updated',
+      );
     }
 
-    const totalAmount = data.items.reduce((sum, item) => sum + (item.quantity * item.costPrice), 0);
+    const totalAmount = data.items.reduce(
+      (sum, item) => sum + item.quantity * item.costPrice,
+      0,
+    );
 
     return this.prisma.$transaction(async (tx) => {
       await tx.purchaseOrderItem.deleteMany({ where: { poId: id } });
@@ -68,7 +94,7 @@ export class PurchaseOrderService {
           supplierId: data.supplierId,
           totalAmount,
           items: {
-            create: data.items.map(item => ({
+            create: data.items.map((item) => ({
               productId: item.productId,
               quantity: item.quantity,
               costPrice: item.costPrice,
@@ -83,18 +109,25 @@ export class PurchaseOrderService {
   async remove(id: string, storeId: string) {
     const po = await this.findOne(id, storeId);
     if (po.status === POStatus.RECEIVED) {
-      throw new BadRequestException('Cannot delete a RECEIVED purchase order. Use RETURN instead.');
+      throw new BadRequestException(
+        'Cannot delete a RECEIVED purchase order. Use RETURN instead.',
+      );
     }
-    
+
     return this.prisma.$transaction(async (tx) => {
       await tx.purchaseOrderItem.deleteMany({ where: { poId: id } });
       return tx.purchaseOrder.delete({ where: { id } });
     });
   }
 
-  async updateStatus(id: string, storeId: string, status: POStatus, userId: string) {
+  async updateStatus(
+    id: string,
+    storeId: string,
+    status: POStatus,
+    userId: string,
+  ) {
     const po = await this.findOne(id, storeId);
-    
+
     if (po.status === POStatus.RECEIVED || po.status === POStatus.CANCELLED) {
       throw new BadRequestException(`PO is already ${po.status}`);
     }

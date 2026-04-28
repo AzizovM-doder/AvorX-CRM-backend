@@ -12,7 +12,9 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('permissions')
 export class RolePermissionsController {
-  constructor(private readonly rolePermissionsService: RolePermissionsService) {}
+  constructor(
+    private readonly rolePermissionsService: RolePermissionsService,
+  ) {}
 
   @Get('superadmin')
   @Roles(Role.SUPERADMIN)

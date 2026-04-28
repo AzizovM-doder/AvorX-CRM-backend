@@ -1,9 +1,23 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
@@ -20,7 +34,7 @@ import { LimitType } from '../subscriptions/constants/limits.constant';
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
-    private readonly rolePermissionsService: RolePermissionsService
+    private readonly rolePermissionsService: RolePermissionsService,
   ) {}
 
   @Get('me')
@@ -40,7 +54,10 @@ export class UsersController {
   @Patch('me')
   @ApiOperation({ summary: 'Навсозии профил (телефон, парол, ном)' })
   @ApiResponse({ status: 200, description: 'Профил бо муваффақият нав шуд' })
-  @ApiResponse({ status: 409, description: 'Ин рақами телефон аллакай банд аст' })
+  @ApiResponse({
+    status: 409,
+    description: 'Ин рақами телефон аллакай банд аст',
+  })
   updateProfile(
     @CurrentUser('userId') userId: string,
     @Body() dto: UpdateProfileDto,
@@ -66,7 +83,10 @@ export class UsersController {
   @Delete('staff/:id')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Нобуд кардани корманд' })
-  removeStaff(@CurrentUser('storeId') storeId: string, @Param('id') id: string) {
+  removeStaff(
+    @CurrentUser('storeId') storeId: string,
+    @Param('id') id: string,
+  ) {
     return this.usersService.removeStaff(id, storeId);
   }
 }

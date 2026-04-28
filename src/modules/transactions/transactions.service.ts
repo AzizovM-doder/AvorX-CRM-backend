@@ -53,9 +53,13 @@ export class TransactionsService {
         // Check for low stock
         if (newQuantity <= product.minStock) {
           if (newQuantity === 0) {
-            lowStockAlerts.push(`🚨 <b>ТАМАМ ШУД:</b> ${product.name} (0 мондааст)`);
+            lowStockAlerts.push(
+              `🚨 <b>ТАМАМ ШУД:</b> ${product.name} (0 мондааст)`,
+            );
           } else {
-            lowStockAlerts.push(`⚠️ <b>КАМ МОНД:</b> ${product.name} (Танҳо ${newQuantity} мондааст, ҳадди ақал: ${product.minStock})`);
+            lowStockAlerts.push(
+              `⚠️ <b>КАМ МОНД:</b> ${product.name} (Танҳо ${newQuantity} мондааст, ҳадди ақал: ${product.minStock})`,
+            );
           }
         }
 
@@ -137,20 +141,23 @@ export class TransactionsService {
     const { transaction, lowStockAlerts } = result;
 
     // Send Main Sale Notification
-    this.telegramService.notifyStoreManagers(
-      data.storeId!,
-      `💰 <b>Фурӯши нав!</b>\n\n` +
-      `🏢 Мағоза: ${data.storeId}\n` +
-      `💵 Маблағ: ${transaction.totalAmount} TJS\n` +
-      `💳 Намуд: ${data.paymentMethod}\n` +
-      `👤 Фурӯшанда: ${data.sellerId}\n` +
-      `📅 Сана: ${new Date().toLocaleString()}`
-    ).catch(e => console.error('Telegram notification failed', e));
+    this.telegramService
+      .notifyStoreManagers(
+        data.storeId!,
+        `💰 <b>Фурӯши нав!</b>\n\n` +
+          `🏢 Мағоза: ${data.storeId}\n` +
+          `💵 Маблағ: ${transaction.totalAmount} TJS\n` +
+          `💳 Намуд: ${data.paymentMethod}\n` +
+          `👤 Фурӯшанда: ${data.sellerId}\n` +
+          `📅 Сана: ${new Date().toLocaleString()}`,
+      )
+      .catch((e) => console.error('Telegram notification failed', e));
 
     // Send Low Stock Alerts
     for (const alert of lowStockAlerts) {
-      this.telegramService.notifyStoreManagers(data.storeId!, alert)
-        .catch(e => console.error('Low stock alert failed', e));
+      this.telegramService
+        .notifyStoreManagers(data.storeId!, alert)
+        .catch((e) => console.error('Low stock alert failed', e));
     }
 
     return transaction;

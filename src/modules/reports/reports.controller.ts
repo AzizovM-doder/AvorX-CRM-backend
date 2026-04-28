@@ -1,7 +1,13 @@
 import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 import type { Response } from 'express';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,7 +27,10 @@ export class ReportsController {
   @ApiOperation({ summary: 'Экспорти таърихи транзаксияҳо ба CSV' })
   @ApiQuery({ name: 'startDate', type: String })
   @ApiQuery({ name: 'endDate', type: String })
-  @ApiResponse({ status: 200, description: 'Файли CSV бо муваффақият омода шуд' })
+  @ApiResponse({
+    status: 200,
+    description: 'Файли CSV бо муваффақият омода шуд',
+  })
   async exportCsv(
     @CurrentUser('storeId') storeId: string,
     @Query('startDate') startDate: string,
@@ -46,7 +55,10 @@ export class ReportsController {
   @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Генератсияи ҳисоботи рӯзона ба PDF' })
   @ApiQuery({ name: 'date', type: String })
-  @ApiResponse({ status: 200, description: 'Ҳисоботи PDF бо муваффақият омода шуд' })
+  @ApiResponse({
+    status: 200,
+    description: 'Ҳисоботи PDF бо муваффақият омода шуд',
+  })
   async exportDailyPdf(
     @CurrentUser('storeId') storeId: string,
     @Query('date') date: string,

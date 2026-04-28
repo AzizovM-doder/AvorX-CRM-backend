@@ -1,17 +1,25 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_SUBSCRIPTION_KEY } from '../decorators/skip-subscription.decorator';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 
 @Injectable()
 export class SubscriptionGuard implements CanActivate {
-  constructor(private reflector: Reflector, private prisma: PrismaService) {}
+  constructor(
+    private reflector: Reflector,
+    private prisma: PrismaService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_SUBSCRIPTION_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const isPublic = this.reflector.getAllAndOverride<boolean>(
+      IS_PUBLIC_SUBSCRIPTION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     if (isPublic) {
       return true;
@@ -37,7 +45,7 @@ export class SubscriptionGuard implements CanActivate {
       if (user.role === 'SELLER' && user.storeId) {
         const store = await (this.prisma as any).store.findUnique({
           where: { id: user.storeId },
-          select: { managerId: true }
+          select: { managerId: true },
         });
         if (store) {
           targetUserId = store.managerId;
@@ -50,16 +58,16 @@ export class SubscriptionGuard implements CanActivate {
           userId: targetUserId,
           isActive: true,
           endsAt: {
-            gte: new Date()
-          }
-        }
+            gte: new Date(),
+          },
+        },
       });
 
       if (!activeSub) {
         throw new ForbiddenException({
           statusCode: 403,
           message: 'Active subscription required to access this resource',
-          code: 'SUBSCRIPTION_REQUIRED'
+          code: 'SUBSCRIPTION_REQUIRED',
         });
       }
 
@@ -67,10 +75,10 @@ export class SubscriptionGuard implements CanActivate {
     } catch (error) {
       if (error instanceof ForbiddenException) throw error;
       console.error('SubscriptionGuard Error:', error);
-      // Fallback to allow if something is wrong with the guard itself, 
-      // but in production we might want to deny. For now, let's allow 
+      // Fallback to allow if something is wrong with the guard itself,
+      // but in production we might want to deny. For now, let's allow
       // to avoid 500s during development.
-      return true; 
+      return true;
     }
   }
 }

@@ -42,8 +42,11 @@ export class ProductsController {
   @CheckLimit(LimitType.PRODUCTS)
   @ApiOperation({ summary: 'Илова кардани маҳсулоти нав' })
   @ApiResponse({ status: 201, description: 'Маҳсулот муваффақона илова шуд' })
-  create(@CurrentUser('storeId') storeId: string, @Body() data: CreateProductDto) {
-    return this.productsService.create({ ...data, storeId: storeId! });
+  create(
+    @CurrentUser('storeId') storeId: string,
+    @Body() data: CreateProductDto,
+  ) {
+    return this.productsService.create({ ...data, storeId: storeId });
   }
 
   @Get()

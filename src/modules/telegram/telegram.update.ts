@@ -25,10 +25,10 @@ export class TelegramUpdate {
     console.log('Telegram Bot: Received /help command');
     await ctx.reply(
       '📜 Рӯйхати фармонҳо:\n' +
-      '/start - Оғози кор ва пайвастшавӣ\n' +
-      '/status - Ҳолати умумии мағоза (имрӯз)\n' +
-      '/stock - Маҳсулоти каммонда\n' +
-      '/help - Кӯмак',
+        '/start - Оғози кор ва пайвастшавӣ\n' +
+        '/status - Ҳолати умумии мағоза (имрӯз)\n' +
+        '/stock - Маҳсулоти каммонда\n' +
+        '/help - Кӯмак',
     );
   }
 
@@ -36,7 +36,7 @@ export class TelegramUpdate {
   async onStatus(@Ctx() ctx: Context) {
     const user = await this.prisma.user.findUnique({
       where: { telegramChatId: ctx.chat?.id.toString() },
-      include: { managedStores: true }
+      include: { managedStores: true },
     });
 
     if (!user || (user.role !== 'SUPERADMIN' && user.role !== 'MANAGER')) {
@@ -48,16 +48,19 @@ export class TelegramUpdate {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
-    const summary = await this.analyticsService.getSummary(storeId || undefined, startOfDay);
+    const summary = await this.analyticsService.getSummary(
+      storeId || undefined,
+      startOfDay,
+    );
 
     let message = `📊 <b>Ҳисоботи имрӯза:</b>\n\n`;
     message += `💰 Даромад: <b>${summary.totalRevenue} TJS</b>\n`;
     message += `📝 Теъдоди фурӯш: <b>${summary.transactionCount}</b>\n`;
     message += `🛒 Миёнаи чек: <b>${summary.avgOrderValue.toFixed(2)} TJS</b>\n\n`;
-    
+
     if (summary.paymentMethods.length > 0) {
       message += `<b>Намуди пардохт:</b>\n`;
-      summary.paymentMethods.forEach(p => {
+      summary.paymentMethods.forEach((p) => {
         message += `- ${p.method}: ${p.amount} TJS\n`;
       });
     }
@@ -68,7 +71,7 @@ export class TelegramUpdate {
   @Command('stock')
   async onStock(@Ctx() ctx: Context) {
     const user = await this.prisma.user.findUnique({
-      where: { telegramChatId: ctx.chat?.id.toString() }
+      where: { telegramChatId: ctx.chat?.id.toString() },
     });
 
     if (!user || (user.role !== 'SUPERADMIN' && user.role !== 'MANAGER')) {
@@ -85,10 +88,10 @@ export class TelegramUpdate {
       where: {
         storeId: user.storeId || undefined,
         deletedAt: null,
-        quantity: { lte: this.prisma.product.fields.minStock }
+        quantity: { lte: this.prisma.product.fields.minStock },
       },
       orderBy: { quantity: 'asc' },
-      take: 20
+      take: 20,
     });
 
     if (products.length === 0) {

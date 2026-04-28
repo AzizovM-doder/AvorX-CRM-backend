@@ -1,5 +1,20 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { PromoService } from './promo.service';
 import { CreatePromoDto, UpdatePromoDto } from './dto/promo.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -23,9 +38,12 @@ export class PromoController {
 
   @Get()
   @Roles('SUPERADMIN', 'MANAGER')
-  @ApiOperation({ summary: 'Дарёфти ҳамаи промокодҳо (барои мағоза филтр мешавад)' })
+  @ApiOperation({
+    summary: 'Дарёфти ҳамаи промокодҳо (барои мағоза филтр мешавад)',
+  })
   findAll(@Req() req: any) {
-    const storeId = req.user.role === 'SUPERADMIN' ? undefined : req.user.storeId;
+    const storeId =
+      req.user.role === 'SUPERADMIN' ? undefined : req.user.storeId;
     return this.promoService.findAll(storeId);
   }
 
