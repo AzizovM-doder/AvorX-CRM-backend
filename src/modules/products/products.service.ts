@@ -8,11 +8,19 @@ export class ProductsService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateProductDto) {
-    const { storeId, ...data } = dto;
+    const { storeId, supplierId, ...data } = dto;
     return this.prisma.product.create({
       data: {
-        ...data,
-        store: { connect: { id: storeId } },
+        name: data.name,
+        barcode: data.barcode,
+        costPrice: data.costPrice,
+        minPrice: data.minPrice,
+        maxPrice: data.maxPrice,
+        quantity: data.quantity,
+        minStock: data.minStock,
+        description: data.description,
+        storeId: storeId as string,
+        supplierId: supplierId || null,
       },
     });
   }
@@ -26,6 +34,7 @@ export class ProductsService {
       },
       include: {
         store: true,
+        supplier: true,
       },
     });
   }

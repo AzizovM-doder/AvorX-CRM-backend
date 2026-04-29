@@ -98,32 +98,91 @@ export class AIAnalyticsService {
   async getInventoryHealth(storeId: string) {
     const products = await this.prisma.product.findMany({
       where: { storeId, deletedAt: null },
+      include: { supplier: { select: { name: true } } },
     });
 
     const insights: any[] = [];
 
     for (const product of products) {
+      // Predict sales for the next 7 days to get daily velocity
       const prediction = await this.predictSales(storeId, product.id, 7);
-
       const dailyVelocity = prediction.predictedTotal / 7;
 
-      if (dailyVelocity > 0) {
-        const daysRemaining = product.quantity / dailyVelocity;
+      const isLowStock = product.quantity <= product.minStock;
+      
+      if (dailyVelocity > 0 || isLowStock) {
+        const daysRemaining = dailyVelocity > 0 ? product.quantity / dailyVelocity : (isLowStock ? 0 : 999);
 
-        if (daysRemaining < 10) {
+        // Include if below minStock OR runway < 14 days
+        if (daysRemaining < 14 || isLowStock) {
           insights.push({
             productId: product.id,
             name: product.name,
             currentStock: product.quantity,
+            minStock: product.minStock,
             dailyVelocity: parseFloat(dailyVelocity.toFixed(2)),
-            daysRemaining: Math.round(daysRemaining),
-            status: daysRemaining < 3 ? 'CRITICAL' : 'WARNING',
+            daysRemaining: daysRemaining === 999 ? '∞' : Math.round(daysRemaining),
+            supplierName: product.supplier?.name || 'Таъминкунандаи номаълум',
+            status: daysRemaining < 3 || isLowStock ? 'CRITICAL' : 'WARNING',
           });
         }
       }
     }
 
-    return insights.sort((a, b) => a.daysRemaining - b.daysRemaining);
+    return insights.sort((a, b) => {
+      if (a.daysRemaining === '∞') return 1;
+      if (b.daysRemaining === '∞') return -1;
+      return (a.daysRemaining as number) - (b.daysRemaining as number);
+    });
+  }
+
+  /**
+   * Generates a list of suggested orders grouped by supplier.
+   */
+  async getSuggestedOrders(storeId: string) {
+    const health = await this.getInventoryHealth(storeId);
+    
+    // Only suggest items that are CRITICAL or WARNING
+    const criticalItems = health.filter(item => item.status === 'CRITICAL' || item.daysRemaining < 7);
+
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: criticalItems.map(i => i.productId) } },
+      select: {
+        id: true,
+        name: true,
+        costPrice: true,
+        supplierId: true,
+        quantity: true,
+        minStock: true,
+      }
+    });
+
+    const groupedBySupplier: Record<string, any[]> = {};
+
+    products.forEach(product => {
+      const supplierId = product.supplierId || 'unassigned';
+      if (!groupedBySupplier[supplierId]) {
+        groupedBySupplier[supplierId] = [];
+      }
+      
+      // Calculate suggested quantity (target: 30 days of stock or minStock * 2)
+      const itemHealth = criticalItems.find(i => i.productId === product.id);
+      const velocity = itemHealth?.dailyVelocity || 0;
+      const suggestedQty = Math.max(
+        Math.ceil(velocity * 30) - product.quantity, 
+        product.minStock * 2
+      );
+
+      groupedBySupplier[supplierId].push({
+        productId: product.id,
+        name: product.name,
+        currentStock: product.quantity,
+        suggestedQuantity: suggestedQty,
+        costPrice: Number(product.costPrice),
+      });
+    });
+
+    return groupedBySupplier;
   }
 
   /**

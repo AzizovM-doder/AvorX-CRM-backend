@@ -51,7 +51,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
     SubscriptionsModule,
     AnalyticsModule,
     AuditModule,
-    TelegramModule,
+    // TelegramModule,
     AIAnalyticsModule,
     UsersModule,
     SupplierModule,

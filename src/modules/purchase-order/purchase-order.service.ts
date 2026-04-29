@@ -6,9 +6,14 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { POStatus, Prisma } from '@prisma/client';
 
+import { AIAnalyticsService } from '../ai-analytics/ai-analytics.service';
+
 @Injectable()
 export class PurchaseOrderService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly aiAnalytics: AIAnalyticsService,
+  ) {}
 
   async findAll(storeId: string) {
     return this.prisma.purchaseOrder.findMany({
@@ -176,5 +181,38 @@ export class PurchaseOrderService {
       where: { id },
       data: { status },
     });
+  }
+
+  /**
+   * Generates draft Purchase Orders based on AI suggestions.
+   */
+  async generateDraftsFromAI(storeId: string) {
+    const suggestions = await this.aiAnalytics.getSuggestedOrders(storeId);
+    const supplierIds = Object.keys(suggestions);
+    const createdPOs: any[] = [];
+
+    const today = new Date().toISOString().split('T')[0];
+
+    for (const supplierId of supplierIds) {
+      if (supplierId === 'unassigned') continue;
+
+      const items = suggestions[supplierId];
+      const idempotencyKey = `AI_SUGGEST_${storeId}_${supplierId}_${today}`;
+
+      // Create a draft PO for this supplier
+      const po = await this.create(storeId, {
+        supplierId,
+        idempotencyKey,
+        items: items.map(item => ({
+          productId: item.productId,
+          quantity: item.suggestedQuantity,
+          costPrice: item.costPrice,
+        })),
+      });
+
+      createdPOs.push(po);
+    }
+
+    return createdPOs;
   }
 }

@@ -87,8 +87,10 @@ model Product {
   description String?             @db.Text
   quantity    Int                 @default(0)
   minStock    Int                 @default(0)
+  supplierId  String?
   deletedAt   DateTime?
   store       Store               @relation(fields: [storeId], references: [id])
+  supplier    Supplier?           @relation(fields: [supplierId], references: [id])
   items       TransactionItem[]
   poItems     PurchaseOrderItem[]
 
@@ -206,6 +208,7 @@ model Supplier {
 
   store          Store           @relation(fields: [storeId], references: [id])
   purchaseOrders PurchaseOrder[]
+  products       Product[]
 
   @@index([phone])
 }

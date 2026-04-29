@@ -30,50 +30,69 @@ export class TransactionsService {
       const transactionItems: any[] = [];
       const lowStockAlerts: string[] = [];
 
-      // 2. Проверка остатков и расчет суммы
-      for (const item of data.items) {
-        const product = await tx.product.findUnique({
-          where: { id: item.productId },
-        });
-
-        if (!product || product.quantity < item.quantity) {
-          throw new BadRequestException(
-            `Маҳсулоти ${product?.name || item.productId} дар анбор кифоя нест`,
-          );
-        }
-
-        const newQuantity = product.quantity - item.quantity;
-
-        // Обновление остатков
-        await tx.product.update({
-          where: { id: item.productId },
-          data: { quantity: newQuantity },
-        });
-
-        // Check for low stock
-        if (newQuantity <= product.minStock) {
-          if (newQuantity === 0) {
-            lowStockAlerts.push(
-              `🚨 <b>ТАМАМ ШУД:</b> ${product.name} (0 мондааст)`,
-            );
-          } else {
-            lowStockAlerts.push(
-              `⚠️ <b>КАМ МОНД:</b> ${product.name} (Танҳо ${newQuantity} мондааст, ҳадди ақал: ${product.minStock})`,
-            );
-          }
-        }
-
-        totalAmount = totalAmount.add(product.maxPrice.mul(item.quantity));
-        transactionItems.push({
-          productId: product.id,
-          quantity: item.quantity,
-          priceAtSale: product.maxPrice,
-        });
+      // 1.5 Валидатсияи эзоҳ барои Бозгашт
+      if (data.type === 'RETURN' && (!data.note || data.note.trim().length < 3)) {
+        throw new BadRequestException('Лутфан сабаби бозгаштро дар эзоҳ нависед');
       }
 
-      // 2.5 Применение промокода
+      // 2. Коркарди маҳсулот (SALE ё RETURN)
+      if (data.type === 'SALE' || data.type === 'RETURN') {
+        if (!data.items || data.items.length === 0) {
+          throw new BadRequestException('Маҳсулот интихоб нашудааст');
+        }
+
+        for (const item of data.items) {
+          const product = await tx.product.findUnique({
+            where: { id: item.productId },
+          });
+
+          if (!product) {
+            throw new BadRequestException(`Маҳсулот ёфт нашуд: ${item.productId}`);
+          }
+
+          const isSale = data.type === 'SALE';
+          
+          if (isSale && product.quantity < item.quantity) {
+            throw new BadRequestException(
+              `Маҳсулоти ${product.name} дар анбор кифоя нест`,
+            );
+          }
+
+          const newQuantity = isSale 
+            ? product.quantity - item.quantity 
+            : product.quantity + item.quantity;
+
+          // Навсозии бақияи мол
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { quantity: newQuantity },
+          });
+
+          // Огоҳӣ дар бораи кам мондани мол (танҳо ҳангоми фурӯш)
+          if (isSale && newQuantity <= product.minStock) {
+            if (newQuantity === 0) {
+              lowStockAlerts.push(`🚨 <b>ТАМАМ ШУД:</b> ${product.name} (0 мондааст)`);
+            } else {
+              lowStockAlerts.push(`⚠️ <b>КАМ МОНД:</b> ${product.name} (Танҳо ${newQuantity} мондааст)`);
+            }
+          }
+
+          totalAmount = totalAmount.add(product.maxPrice.mul(item.quantity));
+          transactionItems.push({
+            productId: product.id,
+            quantity: item.quantity,
+            priceAtSale: product.maxPrice,
+          });
+        }
+      } else if (data.type === 'DEBT_PAYMENT') {
+        // Барои пардохти қарз маблағи дастӣ истифода мешавад
+        if (!data.amount) throw new BadRequestException('Маблағи пардохт ҳатмист');
+        totalAmount = new Prisma.Decimal(data.amount);
+      }
+
+      // 2.5 Применение промокода (танҳо ҳангоми фурӯш)
       let promoCodeId: string | undefined;
-      if (data.promoCode) {
+      if (data.type === 'SALE' && data.promoCode) {
         const promo = await this.promoService.validateCode(data.promoCode);
         if (promo.type === 'PERCENT') {
           const discount = totalAmount.mul(promo.value).div(100);
@@ -102,11 +121,20 @@ export class TransactionsService {
       });
 
       // 4. Обновление долга клиента (Debt Logic)
-      if (data.paymentMethod === 'DEBT' && data.customerId) {
-        await tx.customer.update({
-          where: { id: data.customerId },
-          data: { totalDebt: { increment: totalAmount } },
-        });
+      if (data.customerId) {
+        if (data.type === 'SALE' && data.paymentMethod === 'DEBT') {
+          // Иловаи қарз
+          await tx.customer.update({
+            where: { id: data.customerId },
+            data: { totalDebt: { increment: totalAmount } },
+          });
+        } else if (data.type === 'DEBT_PAYMENT') {
+          // Кам кардани қарз
+          await tx.customer.update({
+            where: { id: data.customerId },
+            data: { totalDebt: { decrement: totalAmount } },
+          });
+        }
       }
 
       // 5. Запись в Кассу (Cash Integrity)
@@ -116,14 +144,16 @@ export class TransactionsService {
       });
 
       const lastBalance = lastCashLog?.balanceAfter || new Prisma.Decimal(0);
-      const transactionAmount =
-        data.type === 'SALE' ? totalAmount : totalAmount.neg();
+      
+      let cashFlow = new Prisma.Decimal(0);
+      if (data.type === 'SALE') {
+        cashFlow = data.paymentMethod === 'DEBT' ? new Prisma.Decimal(0) : totalAmount;
+      } else if (data.type === 'RETURN') {
+        cashFlow = totalAmount.neg(); // Маблағ аз касса меравад
+      } else if (data.type === 'DEBT_PAYMENT') {
+        cashFlow = totalAmount; // Мизоҷ пул овард
+      }
 
-      // If it's a DEBT sale, it doesn't affect the physical cash in the box immediately
-      const cashFlow =
-        data.paymentMethod === 'DEBT'
-          ? new Prisma.Decimal(0)
-          : transactionAmount;
       const newBalance = lastBalance.add(cashFlow);
 
       await tx.cashLog.create({

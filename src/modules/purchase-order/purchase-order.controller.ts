@@ -22,6 +22,12 @@ import { POStatus } from '@prisma/client';
 export class PurchaseOrderController {
   constructor(private readonly poService: PurchaseOrderService) {}
 
+  @Post('ai-suggest')
+  @ApiOperation({ summary: 'Эҷоди лоиҳаҳои фармоиш дар асоси таҳлили AI' })
+  generateFromAI(@Query('storeId') storeId: string) {
+    return this.poService.generateDraftsFromAI(storeId);
+  }
+
   @Get()
   @ApiOperation({ summary: 'Рӯйхати ҳамаи фармоишҳои харид барои мағоза' })
   findAll(@Query('storeId') storeId: string) {

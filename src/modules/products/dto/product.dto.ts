@@ -59,6 +59,24 @@ export class CreateProductDto {
   @IsNumber()
   @IsOptional()
   minStock?: number;
+
+  @ApiProperty({
+    example: 'Электроника ва лавозимот',
+    description: 'Тавсифи маҳсулот',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  description?: string;
+
+  @ApiProperty({
+    example: 'uuid-of-supplier',
+    description: 'ID-и таъминкунанда',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
 }
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {}

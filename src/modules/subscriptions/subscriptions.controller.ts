@@ -99,8 +99,21 @@ export class SubscriptionsController {
       }
     }
 
-    const sub =
+    let sub =
       await this.subscriptionsService.getActiveSubscription(targetUserId);
+
+    // If no active subscription found, default to FREE tier
+    if (!sub) {
+      sub = {
+        id: 'default-free-sub',
+        userId: targetUserId,
+        tier: 'FREE',
+        isActive: true,
+        startsAt: new Date(),
+        endsAt: new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000), // 100 years
+      } as any;
+    }
+
     const features =
       await this.subscriptionsService.getUserFeatureAccess(targetUserId);
 
