@@ -36,7 +36,16 @@ export class LimitsGuard implements CanActivate {
     // SuperAdmin is bypass limits
     if (user.role === 'SUPERADMIN') return true;
 
-    const storeId = user.storeId;
+    // Resolve storeId — for managers without storeId in JWT, look up their managed store
+    let storeId = user.storeId;
+    if (!storeId && user.role === 'MANAGER') {
+      const managedStore = await this.prisma.store.findFirst({
+        where: { managerId: user.id || user.userId, deletedAt: null },
+        select: { id: true },
+      });
+      storeId = managedStore?.id || null;
+    }
+
     if (!storeId) {
       throw new ForbiddenException('Мағоза ёфт нашуд');
     }

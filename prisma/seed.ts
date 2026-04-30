@@ -133,24 +133,29 @@ async function main() {
     }
     console.log('✅ Promo Codes created');
 
-    // 8. Create Subscriptions for Managers
-    console.log('💳 Creating subscriptions...');
+    // 8. Create Subscription Plans and Subscriptions for Managers
+    console.log('💳 Creating subscription plans...');
     const manager = await prisma.user.findUnique({ where: { phone: '900000002' } });
     const seller = await prisma.user.findFirst({ where: { role: 'SELLER' } });
 
-    const proPlan = await prisma.subscriptionPlan.upsert({
-      where: { name: 'PRO' },
-      update: {},
-      create: {
-        name: 'PRO',
-        price: 299.00,
-        description: 'Маҷмӯи пурраи имкониятҳо',
-        features: ['POS', 'INVENTORY', 'ANALYTICS', 'REPORTS', 'CUSTOMERS', 'SUPPLIERS', 'PROCUREMENT'],
-        tier: 'PRO',
-        color: 'amber',
-        isPopular: true
-      }
-    });
+    const planDefs = [
+      { name: 'FREE', price: 0, description: 'Барои оғози кор', features: ['1 Мағоза', '50 Маҳсулот', 'Ҳисоботи асосӣ'], tier: 'FREE', color: 'slate', isPopular: false },
+      { name: 'LITE', price: 99, description: 'Барои тиҷорати хурд', features: ['2 Мағоза', '500 Маҳсулот', 'Дастгирии почта'], tier: 'LITE', color: 'indigo', isPopular: false },
+      { name: 'LITE+', price: 149, description: 'Барои рушди тиҷорат', features: ['3 Мағоза', '2000 Маҳсулот', 'Дастгирии почта', 'Рекламаҳо'], tier: 'LITE_PLUS', color: 'emerald', isPopular: false },
+      { name: 'PRO', price: 299, description: 'Маҷмӯи пурраи имкониятҳо', features: ['Мағозаҳои номаҳдуд', 'Маҳсулоти номаҳдуд', 'AI Аналитика', 'Ҳисоботҳо'], tier: 'PRO', color: 'amber', isPopular: true },
+      { name: 'MAX', price: 999, description: 'Ҳама функсияҳо ва дастгирӣ', features: ['Ҳама функсияҳо', 'Дастгирии 24/7', 'Интегратсияи фармоишӣ', 'AI Аналитика'], tier: 'MAX', color: 'rose', isPopular: false },
+    ];
+
+    for (const p of planDefs) {
+      await prisma.subscriptionPlan.upsert({
+        where: { tier: p.tier },
+        update: p,
+        create: p,
+      });
+    }
+    console.log('✅ All 5 subscription plans created');
+
+    const proPlan = await prisma.subscriptionPlan.findUnique({ where: { tier: 'PRO' } });
 
     await prisma.subscription.create({
       data: {

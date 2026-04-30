@@ -58,6 +58,26 @@ export class TransactionsService {
             );
           }
 
+          // Нархро мувофиқи minPrice/maxPrice санҷед
+          if (isSale) {
+            if (item.price === undefined) {
+              throw new BadRequestException(
+                `Нарх барои ${product.name} ворид карда нашудааст`,
+              );
+            }
+            const itemPrice = new Prisma.Decimal(item.price);
+            if (itemPrice.lessThan(product.minPrice)) {
+              throw new BadRequestException(
+                `Нархи фурӯши ${product.name} набояд аз ${product.minPrice} арзон бошад`,
+              );
+            }
+            if (itemPrice.greaterThan(product.maxPrice)) {
+              throw new BadRequestException(
+                `Нархи фурӯши ${product.name} набояд аз ${product.maxPrice} қиммат бошад`,
+              );
+            }
+          }
+
           const newQuantity = isSale 
             ? product.quantity - item.quantity 
             : product.quantity + item.quantity;
@@ -77,11 +97,14 @@ export class TransactionsService {
             }
           }
 
-          totalAmount = totalAmount.add(product.maxPrice.mul(item.quantity));
+          const itemPrice = isSale
+            ? new Prisma.Decimal(item.price!)
+            : (item.price !== undefined ? new Prisma.Decimal(item.price) : product.maxPrice);
+          totalAmount = totalAmount.add(itemPrice.mul(item.quantity));
           transactionItems.push({
             productId: product.id,
             quantity: item.quantity,
-            priceAtSale: product.maxPrice,
+            priceAtSale: itemPrice,
           });
         }
       } else if (data.type === 'DEBT_PAYMENT') {
@@ -134,6 +157,26 @@ export class TransactionsService {
             where: { id: data.customerId },
             data: { totalDebt: { decrement: totalAmount } },
           });
+        } else if (data.type === 'RETURN') {
+          // Бозгашти қарз: кам кардани қарзи мизоҷ
+          // Гирифтани қарзи кунунии мизоҷ
+          const customer = await tx.customer.findUnique({
+            where: { id: data.customerId },
+            select: { totalDebt: true },
+          });
+          
+          if (customer) {
+            const currentDebt = new Prisma.Decimal(customer.totalDebt);
+            // Кам кардани қарз, вале на камтар аз 0
+            const debtToReduce = Prisma.Decimal.min(totalAmount, currentDebt);
+            
+            if (debtToReduce.greaterThan(0)) {
+              await tx.customer.update({
+                where: { id: data.customerId },
+                data: { totalDebt: { decrement: debtToReduce } },
+              });
+            }
+          }
         }
       }
 
@@ -149,7 +192,24 @@ export class TransactionsService {
       if (data.type === 'SALE') {
         cashFlow = data.paymentMethod === 'DEBT' ? new Prisma.Decimal(0) : totalAmount;
       } else if (data.type === 'RETURN') {
-        cashFlow = totalAmount.neg(); // Маблағ аз касса меравад
+        // Бозгашт: агар фурӯши аслӣ НАҚД/КАРТ буд, аз касса мебарояд
+        // Агар фурӯши аслӣ ҚАРЗ буд, танҳо он қисми нақд ки пардохт шуда буд мебарояд
+        const originalMethod = data.originalPaymentMethod || data.paymentMethod;
+        if (originalMethod === 'DEBT') {
+          // Барои қарз, маблағи аз касса баромадан = ҳаҷми бозгашт - қарзи камшуда
+          // Яъне он қисми нақд ки мизоҷ пардохт карда буд
+          const customer = await tx.customer.findUnique({
+            where: { id: data.customerId! },
+            select: { totalDebt: true },
+          });
+          const currentDebt = new Prisma.Decimal(customer?.totalDebt || 0);
+          const debtReduced = Prisma.Decimal.min(totalAmount, currentDebt);
+          const cashRefund = totalAmount.sub(debtReduced); // Нақд баргардонда мешавад
+          cashFlow = cashRefund.neg();
+        } else {
+          // Барои нақд/карта, ҳама маблағ бармегардад
+          cashFlow = totalAmount.neg();
+        }
       } else if (data.type === 'DEBT_PAYMENT') {
         cashFlow = totalAmount; // Мизоҷ пул овард
       }
@@ -193,9 +253,12 @@ export class TransactionsService {
     return transaction;
   }
 
-  async findAll(storeId: string) {
+  async findAll(storeId: string, sellerId?: string) {
     return this.prisma.transaction.findMany({
-      where: { storeId },
+      where: {
+        storeId,
+        ...(sellerId ? { sellerId } : {}),
+      },
       include: {
         items: { include: { product: true } },
         seller: true,

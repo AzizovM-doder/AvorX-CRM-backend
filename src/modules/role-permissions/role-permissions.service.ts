@@ -19,49 +19,71 @@ export class RolePermissionsService implements OnModuleInit {
         where: { role },
       });
 
-      if (!existing) {
-        let defaultPages: string[] = [];
-        if (role === Role.SUPERADMIN) {
-          defaultPages = [
-            '/dashboard/admin',
-            '/dashboard/stores',
-            '/dashboard/subscriptions',
-            '/dashboard/audit',
-            '/dashboard/requests',
-            '/dashboard/promo',
-            '/dashboard/ai-chat',
-            '/dashboard/analytics',
-            '/dashboard/reports',
-            '/dashboard/users',
-            '/dashboard/settings',
-          ];
-        } else if (role === Role.MANAGER) {
-          defaultPages = [
-            '/dashboard/pos',
-            '/dashboard/customers',
-            '/dashboard/inventory',
-            '/dashboard/promo',
-            '/dashboard/procurement',
-            '/dashboard/ai-chat',
-            '/dashboard/analytics',
-            '/dashboard/reports',
-            '/dashboard/users',
-            '/dashboard/settings',
-          ];
-        } else if (role === Role.SELLER) {
-          defaultPages = [
-            '/dashboard/pos',
-            '/dashboard/customers',
-            '/dashboard/settings',
-          ];
-        }
+      let defaultPages: string[] = ['/dashboard']; // Main dashboard accessible to all
+      if (role === Role.SUPERADMIN) {
+        defaultPages = [
+          '/dashboard',
+          '/dashboard/admin',
+          '/dashboard/stores',
+          '/dashboard/subscriptions',
+          '/dashboard/audit',
+          '/dashboard/requests',
+          '/dashboard/promo',
+          '/dashboard/ai-chat',
+          '/dashboard/analytics',
+          '/dashboard/reports',
+          '/dashboard/users',
+          '/dashboard/settings',
+        ];
+      } else if (role === Role.MANAGER) {
+        defaultPages = [
+          '/dashboard',
+          '/dashboard/pos',
+          '/dashboard/customers',
+          '/dashboard/inventory',
+          '/dashboard/history',
+          '/dashboard/returns',
+          '/dashboard/defective',
+          '/dashboard/promo',
+          '/dashboard/ai-chat',
+          '/dashboard/analytics',
+          '/dashboard/reports',
+          '/dashboard/users',
+          '/dashboard/subscriptions',
+          '/dashboard/settings',
+        ];
+      } else if (role === Role.SELLER) {
+        defaultPages = [
+          '/dashboard',
+          '/dashboard/pos',
+          '/dashboard/customers',
+          '/dashboard/history',
+          '/dashboard/returns',
+          '/dashboard/defective',
+          '/dashboard/settings',
+        ];
+      }
 
+      if (!existing) {
         await this.prisma.rolePermission.create({
           data: {
             role,
             pages: defaultPages,
           },
         });
+      } else {
+        // Migration: ensure existing rows get new pages
+        const newPages = ['/dashboard', '/dashboard/history', '/dashboard/returns', '/dashboard/defective'];
+        if (role === Role.MANAGER) {
+          newPages.push('/dashboard/subscriptions');
+        }
+        const pagesToAdd = newPages.filter(p => !existing.pages.includes(p));
+        if (pagesToAdd.length > 0) {
+          await this.prisma.rolePermission.update({
+            where: { role },
+            data: { pages: [...existing.pages, ...pagesToAdd] },
+          });
+        }
       }
     }
   }
@@ -75,6 +97,7 @@ export class RolePermissionsService implements OnModuleInit {
     // Always grant SuperAdmin access to everything as fallback, though it's in the DB.
     if (!permission && role === Role.SUPERADMIN) {
       return [
+        '/dashboard',
         '/dashboard/admin',
         '/dashboard/stores',
         '/dashboard/subscriptions',

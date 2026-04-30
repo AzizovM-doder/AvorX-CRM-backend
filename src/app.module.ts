@@ -23,6 +23,7 @@ import { TenantModule } from './modules/tenant/tenant.module';
 import { SuperAdminModule } from './modules/superadmin/superadmin.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { RolePermissionsModule } from './modules/role-permissions/role-permissions.module';
+import { DefectiveModule } from './modules/defective/defective.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -62,6 +63,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
     SubscriptionModule,
     PromoModule,
     RolePermissionsModule,
+    DefectiveModule,
   ],
   controllers: [AppController],
   providers: [

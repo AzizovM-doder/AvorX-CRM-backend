@@ -9,6 +9,7 @@ export const CreateTransactionSchema = z
     customerId: z.string().uuid().optional(),
     type: z.enum(['SALE', 'RETURN', 'DEBT_PAYMENT']),
     paymentMethod: z.enum(['CASH', 'CARD', 'DEBT']).default('CASH'),
+    originalPaymentMethod: z.enum(['CASH', 'CARD', 'DEBT']).optional(), // For RETURNS - how original sale was paid
     amount: z.number().positive().optional(), // Manual amount for DEBT_PAYMENT
     note: z.string().optional(),
     promoCode: z.string().optional(),
@@ -17,6 +18,7 @@ export const CreateTransactionSchema = z
         z.object({
           productId: z.string().uuid(),
           quantity: z.number().int().positive(),
+          price: z.number().positive().optional(),
         }),
       )
       .optional(),
@@ -28,6 +30,28 @@ export const CreateTransactionSchema = z
     },
     {
       message: 'Маҳсулот ё маблағро ворид кунед',
+      path: ['items'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.type === 'SALE') return !!data.note && data.note.trim().length >= 1;
+      return true;
+    },
+    {
+      message: 'Барои фурӯш қайд (эзоҳ) ҳатмист',
+      path: ['note'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.type === 'SALE') {
+        return data.items?.every((item) => item.price !== undefined) ?? false;
+      }
+      return true;
+    },
+    {
+      message: 'Барои фурӯш нарх ҳатмист',
       path: ['items'],
     },
   );

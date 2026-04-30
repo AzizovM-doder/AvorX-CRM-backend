@@ -2,9 +2,13 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
+  Param,
   UseGuards,
-  Request,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
 } from '@nestjs/common';
 import { SubscriptionsService } from './subscriptions.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -15,6 +19,8 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { ActivateSubscriptionDto } from './dto/subscription.dto';
+import { RequestSubscriptionDto } from './dto/request-subscription.dto';
+import { SubscriptionTier } from '@prisma/client';
 
 import {
   CurrentUser,
@@ -41,27 +47,34 @@ export class SubscriptionsController {
   @Get('my-limits')
   @ApiOperation({ summary: 'Гирифтани ҳолати лимитҳои тариф' })
   async getMyLimits(@CurrentUser() user: UserPayload) {
+    let targetUserId = user.userId;
     const storeId = user.storeId;
-    if (!storeId) return null;
 
-    const store = await this.prisma.store.findUnique({
-      where: { id: storeId },
-      select: { managerId: true },
-    });
-
-    if (!store) {
-      return {
-        products: { current: 0, limit: 0 },
-        users: { current: 0, limit: 0 },
-        tier: 'FREE',
-      };
+    // For SELLERS, we check the subscription of their Store Manager
+    if (user.role === 'SELLER' && storeId) {
+      const store = await this.prisma.store.findUnique({
+        where: { id: storeId },
+        select: { managerId: true },
+      });
+      if (store) {
+        targetUserId = store.managerId;
+      }
     }
 
     const sub = await this.subscriptionsService.getActiveSubscription(
-      store.managerId,
+      targetUserId,
     );
     const tier = sub?.tier || 'FREE';
     const limits = this.limitsService.getLimits(tier);
+
+    // For usage counts, use the storeId if available
+    if (!storeId) {
+      return {
+        products: { current: 0, limit: limits.maxProducts },
+        users: { current: 0, limit: limits.maxUsers },
+        tier,
+      };
+    }
 
     const productsCount = await this.limitsService.getStoreUsage(
       storeId,
@@ -139,19 +152,70 @@ export class SubscriptionsController {
 
   @Post('requests')
   @ApiOperation({ summary: 'Ирсоли дархости нав барои обуна' })
-  async requestSubscription(@CurrentUser() user: UserPayload) {
+  async requestSubscription(
+    @CurrentUser() user: UserPayload,
+    @Body() body: RequestSubscriptionDto,
+  ) {
+    // FREE tier is instant-activated (no approval needed)
+    if (body.requestedTier === SubscriptionTier.FREE) {
+      // Cancel any existing pending requests before activating FREE
+      const pendingRequests = await this.prisma.subscriptionRequest.findMany({
+        where: { userId: user.userId, status: 'PENDING' },
+      });
+      if (pendingRequests.length > 0) {
+        await Promise.all(
+          pendingRequests.map((request) =>
+            this.prisma.subscriptionRequest.update({
+              where: { id: request.id },
+              data: { status: 'CANCELLED' },
+            }),
+          ),
+        );
+      }
+
+      await this.subscriptionsService.createSubscription(
+        user.userId,
+        SubscriptionTier.FREE,
+        36500, // ~100 years — FREE never expires
+      );
+      return { status: 'INSTANTLY_ACTIVATED', tier: SubscriptionTier.FREE };
+    }
+
+    // Paid tiers require SuperAdmin approval
     const existing = await this.prisma.subscriptionRequest.findFirst({
       where: { userId: user.userId, status: 'PENDING' },
     });
     if (existing) {
-      throw new Error('You already have a pending request.');
+      throw new BadRequestException('You already have a pending request.');
     }
 
     return this.prisma.subscriptionRequest.create({
       data: {
         userId: user.userId,
         storeId: user.storeId || null,
+        requestedTier: body.requestedTier,
       },
+    });
+  }
+
+  @Delete('requests/:id')
+  @ApiOperation({ summary: 'Бекор кардани дархости обуна' })
+  async cancelSubscriptionRequest(
+    @CurrentUser() user: UserPayload,
+    @Param('id') id: string,
+  ) {
+    const request = await this.prisma.subscriptionRequest.findUnique({
+      where: { id },
+    });
+    if (!request) throw new NotFoundException('Request not found');
+    if (request.userId !== user.userId)
+      throw new ForbiddenException('Not your request');
+    if (request.status !== 'PENDING')
+      throw new BadRequestException('Only pending requests can be cancelled');
+
+    return this.prisma.subscriptionRequest.update({
+      where: { id },
+      data: { status: 'CANCELLED' },
     });
   }
 
@@ -161,6 +225,14 @@ export class SubscriptionsController {
     return this.prisma.subscriptionRequest.findMany({
       where: { userId: user.userId },
       orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        requestedTier: true,
+        status: true,
+        rejectionReason: true,
+        createdAt: true,
+        store: { select: { name: true } },
+      },
     });
   }
 }

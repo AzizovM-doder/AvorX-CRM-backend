@@ -7,6 +7,8 @@ import {
   Param,
   UseGuards,
   Query,
+  NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -15,6 +17,9 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateStoreDto, UpdateStoreDto } from './dto/store-management.dto';
+import { ChangeSubscriptionTierDto } from './dto/subscription-management.dto';
+import { RejectRequestDto } from '../subscriptions/dto/reject-request.dto';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 @Controller('superadmin')
 @ApiTags('Администратори Платформа')
@@ -22,7 +27,10 @@ import { CreateStoreDto, UpdateStoreDto } from './dto/store-management.dto';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.SUPERADMIN)
 export class SuperAdminController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptionsService: SubscriptionsService,
+  ) {}
 
   @Get('stats')
   @ApiOperation({ summary: 'Омори умумии платформа' })
@@ -89,7 +97,7 @@ export class SuperAdminController {
 
     if (!manager) {
       // In a real SaaS, we would generate a temp password and send SMS
-      throw new Error(
+      throw new NotFoundException(
         'Manager with this phone not found. Please create user first.',
       );
     }
@@ -210,7 +218,7 @@ export class SuperAdminController {
   @Get('subscription-requests')
   @ApiOperation({ summary: 'Дархостҳои обуна' })
   async getSubscriptionRequests() {
-    return (this.prisma as any).subscriptionRequest.findMany({
+    return this.prisma.subscriptionRequest.findMany({
       include: {
         user: { select: { name: true, phone: true } },
         store: { select: { name: true } },
@@ -222,48 +230,112 @@ export class SuperAdminController {
   @Patch('subscription-requests/:id/approve')
   @ApiOperation({ summary: 'Тасдиқи дархости обуна' })
   async approveSubscriptionRequest(@Param('id') id: string) {
-    const request = await (this.prisma as any).subscriptionRequest.findUnique({
+    const request = await this.prisma.subscriptionRequest.findUnique({
       where: { id },
     });
-    if (!request) throw new Error('Request not found');
+    if (!request) throw new NotFoundException('Request not found');
     if (request.status !== 'PENDING')
-      throw new Error('Request already processed');
+      throw new BadRequestException('Request already processed');
 
-    await (this.prisma as any).subscriptionRequest.update({
+    // Activate the exact requested plan
+    if (!request.requestedTier) {
+      throw new BadRequestException('Request has no tier specified — cannot approve');
+    }
+
+    await this.prisma.subscriptionRequest.update({
       where: { id },
       data: { status: 'APPROVED' },
     });
 
-    const endsAt = new Date();
-    endsAt.setFullYear(2099);
+    // Use the service method to avoid duplicating deactivation + sync logic
+    const sub = await this.subscriptionsService.createSubscription(
+      request.userId,
+      request.requestedTier,
+      30,
+    );
 
-    return (this.prisma as any).subscription.create({
-      data: {
-        userId: request.userId,
-        tier: 'MAX',
-        isActive: true,
-        endsAt,
-      },
-    });
+    return sub;
   }
 
   @Patch('subscription-requests/:id/reject')
   @ApiOperation({ summary: 'Рад кардани дархости обуна' })
-  async rejectSubscriptionRequest(@Param('id') id: string) {
-    return (this.prisma as any).subscriptionRequest.update({
+  async rejectSubscriptionRequest(
+    @Param('id') id: string,
+    @Body() body: RejectRequestDto,
+  ) {
+    const request = await this.prisma.subscriptionRequest.findUnique({
       where: { id },
-      data: { status: 'REJECTED' },
+    });
+    if (!request) throw new NotFoundException('Request not found');
+    if (request.status !== 'PENDING')
+      throw new BadRequestException('Request already processed');
+
+    return this.prisma.subscriptionRequest.update({
+      where: { id },
+      data: {
+        status: 'REJECTED',
+        rejectionReason: body.rejectionReason || null,
+      },
     });
   }
 
-  @Get('audit-logs')
+  @Get('subscriptions')
+  @ApiOperation({ summary: 'Рӯйхати ҳамаи обунаҳо' })
+  async getAllSubscriptions() {
+    return this.prisma.subscription.findMany({
+      where: { isActive: true },
+      include: {
+        user: { select: { name: true, phone: true, role: true, storeId: true } },
+      },
+      orderBy: { startsAt: 'desc' },
+    });
+  }
+
+  @Patch('subscriptions/:id')
+  @ApiOperation({ summary: 'Иваз кардани тариқи обуна' })
+  async changeSubscriptionTier(
+    @Param('id') id: string,
+    @Body() body: ChangeSubscriptionTierDto,
+  ) {
+    const sub = await this.prisma.subscription.findUnique({ where: { id } });
+    if (!sub) throw new NotFoundException('Subscription not found');
+
+    // Deactivate any other active subscriptions for this user to avoid orphans
+    await this.prisma.subscription.updateMany({
+      where: { userId: sub.userId, isActive: true, id: { not: id } },
+      data: { isActive: false },
+    });
+
+    const durationDays = body.durationDays || 30;
+
+    const startsAt = new Date();
+    const endsAt = new Date();
+    endsAt.setDate(startsAt.getDate() + durationDays);
+
+    const updated = await this.prisma.subscription.update({
+      where: { id },
+      data: {
+        tier: body.tier,
+        startsAt,
+        endsAt,
+        isActive: true,
+      },
+    });
+
+    // Sync feature access for the new tier
+    await this.subscriptionsService.syncFeatureAccess(sub.userId, body.tier);
+
+    return updated;
+  }
+
+  @Get('audit-log')
   @ApiOperation({ summary: 'Таърихи амалҳо (Audit Logs)' })
   async getAuditLogs(
     @Query('skip') skip?: string,
     @Query('take') take?: string,
   ) {
     const [items, total] = await Promise.all([
-      (this.prisma as any).auditLog.findMany({
+      this.prisma.auditLog.findMany({
         skip: skip ? parseInt(skip) : 0,
         take: take ? parseInt(take) : 50,
         include: {
@@ -272,7 +344,7 @@ export class SuperAdminController {
         },
         orderBy: { createdAt: 'desc' },
       }),
-      (this.prisma as any).auditLog.count(),
+      this.prisma.auditLog.count(),
     ]);
 
     return { items, total };

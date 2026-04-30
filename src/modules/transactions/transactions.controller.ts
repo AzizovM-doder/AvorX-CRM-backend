@@ -16,6 +16,7 @@ import {
   ApiOperation,
   ApiBearerAuth,
   ApiResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -64,11 +65,15 @@ export class TransactionsController {
   @Get()
   @ApiOperation({
     summary: 'Таърихи транзаксияҳои мағоза',
-    description: 'Рӯйхати ҳамаи амалиётҳои мағозаи ҷорӣ бо тафсилот.',
+    description: 'Рӯйхати ҳамаи амалиётҳои мағозаи ҷорӣ бо тафсилот. Метавонед аз рӯи фурӯшанда филтр кунед.',
   })
   @ApiResponse({ status: 200, description: 'Рӯйхати ҳамаи амалиётҳо' })
   @ApiResponse({ status: 401, description: 'Авторизатсия талаб карда мешавад' })
-  findAll(@CurrentUser('storeId') storeId: string) {
-    return this.transactionsService.findAll(storeId);
+  @ApiQuery({ name: 'sellerId', required: false, type: String, description: 'ID-и фурӯшанда барои филтр' })
+  findAll(
+    @CurrentUser('storeId') storeId: string,
+    @Query('sellerId') sellerId?: string,
+  ) {
+    return this.transactionsService.findAll(storeId, sellerId);
   }
 }

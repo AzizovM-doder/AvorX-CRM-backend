@@ -43,7 +43,7 @@ export class SubscriptionGuard implements CanActivate {
 
       // For SELLERS, we check the subscription of their Store Manager
       if (user.role === 'SELLER' && user.storeId) {
-        const store = await (this.prisma as any).store.findUnique({
+        const store = await this.prisma.store.findUnique({
           where: { id: user.storeId },
           select: { managerId: true },
         });
@@ -52,8 +52,19 @@ export class SubscriptionGuard implements CanActivate {
         }
       }
 
+      // For MANAGERS without storeId in JWT, look up their managed store
+      if (user.role === 'MANAGER' && !user.storeId) {
+        const managedStore = await this.prisma.store.findFirst({
+          where: { managerId: user.id || user.userId, deletedAt: null },
+          select: { managerId: true },
+        });
+        if (managedStore) {
+          targetUserId = managedStore.managerId;
+        }
+      }
+
       // Check if target user has an active subscription
-      const activeSub = await (this.prisma as any).subscription.findFirst({
+      const activeSub = await this.prisma.subscription.findFirst({
         where: {
           userId: targetUserId,
           isActive: true,
