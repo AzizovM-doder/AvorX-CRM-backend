@@ -12,10 +12,11 @@ export class CreateProductDto {
   @ApiProperty({
     example: 'uuid-of-store',
     description: 'ID-и мағоза',
-    required: false,
+    required: true,
   })
-  @IsOptional()
-  storeId?: string;
+  @IsUUID()
+  @IsNotEmpty()
+  storeId: string;
 
   @ApiProperty({ example: 'Coca-Cola 0.5L', description: 'Номи маҳсулот' })
   @IsString()

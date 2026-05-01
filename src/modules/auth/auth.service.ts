@@ -11,8 +11,9 @@ export class AuthService {
   ) {}
 
   async login(phone: string, pass: string) {
+    const normalizedPhone = phone.replace(/\D/g, '');
     const user = await this.prisma.user.findUnique({
-      where: { phone },
+      where: { phone: normalizedPhone },
     });
 
     if (!user) {
@@ -48,26 +49,24 @@ export class AuthService {
   }
 
   async register(data: { phone: string; pass: string; name: string }) {
+    const normalizedPhone = data.phone.replace(/\D/g, '');
     const existing = await this.prisma.user.findUnique({
-      where: { phone: data.phone },
+      where: { phone: normalizedPhone },
     });
 
     if (existing) {
       throw new UnauthorizedException('Ин рақами телефон аллакай сабт шудааст');
     }
 
-    const userCount = await this.prisma.user.count();
-
-    // First user is the Platform Owner (SUPERADMIN).
-    // Everyone else who registers publicly is a Tenant Owner (MANAGER).
-    // Sellers are created internally by Managers, not via public registration.
-    const assignedRole = userCount === 0 ? 'SUPERADMIN' : 'MANAGER';
+    // Default role for registration is MANAGER (Store Owner).
+    // SUPERADMINs should be created via seed or promoted by other admins.
+    const assignedRole = 'MANAGER';
 
     const hashedPassword = await bcrypt.hash(data.pass, 10);
 
     const user = await this.prisma.user.create({
       data: {
-        phone: data.phone,
+        phone: normalizedPhone,
         password: hashedPassword,
         name: data.name,
         role: assignedRole,
@@ -80,7 +79,7 @@ export class AuthService {
       // Create a new Magazine (Tenant) for the Manager
       const store = await this.prisma.store.create({
         data: {
-          name: `Мағозаи ${data.name}`,
+          name: `Мағозаи 1`,
           managerId: user.id,
         },
       });

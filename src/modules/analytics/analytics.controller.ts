@@ -27,6 +27,7 @@ export class AnalyticsController {
   @Get('summary')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Маълумоти умумии оморӣ' })
+  @ApiQuery({ name: 'storeId', required: false, type: String })
   @ApiQuery({ name: 'startDate', required: false, type: String })
   @ApiQuery({ name: 'endDate', required: false, type: String })
   @ApiResponse({
@@ -34,12 +35,13 @@ export class AnalyticsController {
     description: 'Маълумот бо муваффақият дарёфт шуд',
   })
   getSummary(
-    @CurrentUser('storeId') storeId: string,
+    @CurrentUser('storeId') defaultStoreId: string,
+    @Query('storeId') queryStoreId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
     return this.analyticsService.getSummary(
-      storeId,
+      queryStoreId || defaultStoreId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
     );
@@ -48,15 +50,21 @@ export class AnalyticsController {
   @Get('trends')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Тренди фурӯш вобаста ба вақт' })
+  @ApiQuery({ name: 'storeId', required: false, type: String })
   @ApiQuery({ name: 'period', enum: ['day', 'month'], required: false })
   @ApiQuery({ name: 'limit', type: Number, required: false })
   @ApiResponse({ status: 200, description: 'Тренди фурӯш дарёфт шуд' })
   getTrends(
-    @CurrentUser('storeId') storeId: string,
+    @CurrentUser('storeId') defaultStoreId: string,
+    @Query('storeId') queryStoreId?: string,
     @Query('period') period: 'day' | 'month' = 'day',
     @Query('limit') limit: number = 30,
   ) {
-    return this.analyticsService.getTrends(storeId, period, Number(limit));
+    return this.analyticsService.getTrends(
+      queryStoreId || defaultStoreId,
+      period,
+      Number(limit),
+    );
   }
 
   @Get('top-products')
@@ -64,17 +72,40 @@ export class AnalyticsController {
   @ApiOperation({
     summary: 'Маҳсулоти аз ҳама бештар фурӯхташуда (Top products)',
   })
+  @ApiQuery({ name: 'storeId', required: false, type: String })
   getTopProducts(
-    @CurrentUser('storeId') storeId: string,
+    @CurrentUser('storeId') defaultStoreId: string,
+    @Query('storeId') queryStoreId?: string,
     @Query('limit') limit: number = 10,
   ) {
-    return this.analyticsService.getTopProducts(storeId, Number(limit));
+    return this.analyticsService.getTopProducts(
+      queryStoreId || defaultStoreId,
+      Number(limit),
+    );
   }
 
   @Get('seller-performance')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
   @ApiOperation({ summary: 'Самаранокии фурӯшандагон' })
-  getSellerPerformance(@CurrentUser('storeId') storeId: string) {
-    return this.analyticsService.getSellerPerformance(storeId);
+  @ApiQuery({ name: 'storeId', required: false, type: String })
+  getSellerPerformance(
+    @CurrentUser('storeId') defaultStoreId: string,
+    @Query('storeId') queryStoreId?: string,
+  ) {
+    return this.analyticsService.getSellerPerformance(queryStoreId || defaultStoreId);
+  }
+
+  @Get('managed-stores')
+  @Roles(Role.MANAGER)
+  @ApiOperation({
+    summary: 'Омори мағозаҳои таҳти идора',
+    description: 'Дарёфти омори имрӯза (фурӯш, амалиётҳо, камбуди мол) барои ҳамаи мағозаҳои таҳти идораи менеҷер.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Омори мағозаҳо бо муваффақият дарёфт шуд',
+  })
+  getManagedStores(@CurrentUser('userId') userId: string) {
+    return this.analyticsService.getManagedStoresSummary(userId);
   }
 }

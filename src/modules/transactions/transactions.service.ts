@@ -9,6 +9,8 @@ import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { PromoService } from '../promo/promo.service';
 
 import { TelegramService } from '../telegram/telegram.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { SystemEvents } from '../../common/events/system-events.enum';
 
 @Injectable()
 export class TransactionsService {
@@ -16,6 +18,7 @@ export class TransactionsService {
     private prisma: PrismaService,
     private promoService: PromoService,
     private telegramService: TelegramService,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   async create(data: CreateTransactionDto) {
@@ -28,7 +31,7 @@ export class TransactionsService {
     const result = await this.prisma.$transaction(async (tx) => {
       let totalAmount = new Prisma.Decimal(0);
       const transactionItems: any[] = [];
-      const lowStockAlerts: string[] = [];
+      const lowStockProducts: any[] = [];
 
       // 1.5 Валидатсияи эзоҳ барои Бозгашт
       if (data.type === 'RETURN' && (!data.note || data.note.trim().length < 3)) {
@@ -90,11 +93,11 @@ export class TransactionsService {
 
           // Огоҳӣ дар бораи кам мондани мол (танҳо ҳангоми фурӯш)
           if (isSale && newQuantity <= product.minStock) {
-            if (newQuantity === 0) {
-              lowStockAlerts.push(`🚨 <b>ТАМАМ ШУД:</b> ${product.name} (0 мондааст)`);
-            } else {
-              lowStockAlerts.push(`⚠️ <b>КАМ МОНД:</b> ${product.name} (Танҳо ${newQuantity} мондааст)`);
-            }
+            lowStockProducts.push({
+              name: product.name,
+              quantity: newQuantity,
+              minStock: product.minStock
+            });
           }
 
           const itemPrice = isSale
@@ -225,29 +228,28 @@ export class TransactionsService {
         },
       });
 
-      return { transaction, lowStockAlerts };
+      return { transaction, lowStockProducts };
     });
 
-    const { transaction, lowStockAlerts } = result;
+    const { transaction, lowStockProducts } = result;
 
-    // Send Main Sale Notification
-    this.telegramService
-      .notifyStoreManagers(
-        data.storeId!,
-        `💰 <b>Фурӯши нав!</b>\n\n` +
-          `🏢 Мағоза: ${data.storeId}\n` +
-          `💵 Маблағ: ${transaction.totalAmount} TJS\n` +
-          `💳 Намуд: ${data.paymentMethod}\n` +
-          `👤 Фурӯшанда: ${data.sellerId}\n` +
-          `📅 Сана: ${new Date().toLocaleString()}`,
-      )
-      .catch((e) => console.error('Telegram notification failed', e));
+    // Emit Transaction Created Event
+    this.eventEmitter.emit(SystemEvents.TRANSACTION_CREATED, {
+      transactionId: transaction.id,
+      storeId: data.storeId,
+      totalAmount: transaction.totalAmount,
+      paymentMethod: data.paymentMethod,
+      sellerId: data.sellerId,
+    });
 
-    // Send Low Stock Alerts
-    for (const alert of lowStockAlerts) {
-      this.telegramService
-        .notifyStoreManagers(data.storeId!, alert)
-        .catch((e) => console.error('Low stock alert failed', e));
+    // Emit Low Stock Events
+    for (const p of lowStockProducts) {
+      this.eventEmitter.emit(SystemEvents.PRODUCT_LOW_STOCK, {
+        storeId: data.storeId,
+        productName: p.name,
+        quantity: p.quantity,
+        minStock: p.minStock,
+      });
     }
 
     return transaction;

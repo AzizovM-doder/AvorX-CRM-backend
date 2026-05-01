@@ -10,7 +10,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -33,7 +33,14 @@ export class SuperAdminController {
   ) {}
 
   @Get('stats')
-  @ApiOperation({ summary: 'Омори умумии платформа' })
+  @ApiOperation({
+    summary: 'Омори умумии платформа',
+    description: 'Дарёфти омори глобалӣ дар бораи ҳамаи мағозаҳо, корбарон, транзаксияҳо ва ҳаҷми умумии фурӯш дар платформа.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Омори платформа бо муваффақият дарёфт шуд',
+  })
   async getPlatformStats() {
     const [totalStores, totalUsers, totalTransactions] = await Promise.all([
       this.prisma.store.count(),
@@ -56,7 +63,14 @@ export class SuperAdminController {
   }
 
   @Get('stores')
-  @ApiOperation({ summary: 'Рӯйхати ҳамаи мағозаҳо' })
+  @ApiOperation({
+    summary: 'Рӯйхати ҳамаи мағозаҳо',
+    description: 'Дарёфти рӯйхати пурраи мағозаҳо дар платформа бо маълумот дар бораи менеҷерон ва нишондиҳандаҳо.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Рӯйхати мағозаҳо бо муваффақият дарёфт шуд',
+  })
   async findAllStores(
     @Query('skip') skip?: string,
     @Query('take') take?: string,
@@ -88,7 +102,18 @@ export class SuperAdminController {
   }
 
   @Post('stores')
-  @ApiOperation({ summary: 'Эҷод кардани мағозаи нав' })
+  @ApiOperation({
+    summary: 'Эҷод кардани мағозаи нав',
+    description: 'Бақайдгирии мағозаи нав ва таъини менеҷер ба он.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Мағоза муваффақона эҷод карда шуд',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Менеҷер бо ин рақами телефон ёфт нашуд',
+  })
   async createStore(@Body() dto: CreateStoreDto) {
     // 1. Find or create manager by phone
     const manager = await this.prisma.user.findUnique({
@@ -120,7 +145,14 @@ export class SuperAdminController {
   }
 
   @Patch('stores/:id')
-  @ApiOperation({ summary: 'Навсозии маълумоти мағоза' })
+  @ApiOperation({
+    summary: 'Навсозии маълумоти мағоза',
+    description: 'Иваз кардани ном ё ҳолати фаъолияти мағоза.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Маълумоти мағоза нав карда шуд',
+  })
   async updateStore(@Param('id') id: string, @Body() dto: UpdateStoreDto) {
     return this.prisma.store.update({
       where: { id },
@@ -228,7 +260,18 @@ export class SuperAdminController {
   }
 
   @Patch('subscription-requests/:id/approve')
-  @ApiOperation({ summary: 'Тасдиқи дархости обуна' })
+  @ApiOperation({
+    summary: 'Тасдиқи дархости обуна',
+    description: 'Тасдиқи дархости корбар барои гузаштан ба нақшаи нави обуна ва фаъол кардани имтиёзҳои он.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Дархост тасдиқ шуд ва обуна фаъол гардид',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Дархост аллакай коркард шудааст ё нопурра аст',
+  })
   async approveSubscriptionRequest(@Param('id') id: string) {
     const request = await this.prisma.subscriptionRequest.findUnique({
       where: { id },

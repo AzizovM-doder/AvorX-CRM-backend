@@ -61,10 +61,11 @@ export class TelegramJobsService {
         const message = 
           `📊 <b>Ҷамъбасти рӯз: ${store.name}</b>\n` +
           `📅 Сана: ${new Date().toLocaleDateString()}\n\n` +
-          `💰 Фурӯш: <b>${totalSales} TJS</b>\n` +
-          `🔄 Бозгашт: <b>${totalReturns} TJS</b>\n` +
-          `💵 Дар касса: <b>${currentBalance} TJS</b>\n\n` +
-          `📈 Шумораи савдо: ${transactions.length}`;
+          `💰 Фурӯш: <b>${totalSales.toFixed(2)} TJS</b>\n` +
+          `🔄 Бозгашт: <b>${totalReturns.toFixed(2)} TJS</b>\n` +
+          `💵 Дар касса: <b>${currentBalance.toFixed(2)} TJS</b>\n\n` +
+          `📈 Шумораи савдо: <b>${transactions.length}</b>\n\n` +
+          `<i>Ин гузориши худкор аз AvorX CRM мебошад.</i>`;
 
         await this.telegramService.notifyStoreManagers(store.id, message);
       } catch (error) {

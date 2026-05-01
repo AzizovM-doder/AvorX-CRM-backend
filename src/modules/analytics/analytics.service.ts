@@ -182,4 +182,52 @@ export class AnalyticsService {
       transactions: s._count.id,
     }));
   }
+
+  async getManagedStoresSummary(managerId: string) {
+    const stores = await this.prisma.store.findMany({
+      where: { managerId, deletedAt: null },
+      include: {
+        _count: {
+          select: { sellers: true },
+        },
+      },
+    });
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const summaries = await Promise.all(
+      stores.map(async (store) => {
+        const stats = await this.prisma.transaction.aggregate({
+          where: {
+            storeId: store.id,
+            type: TransactionType.SALE,
+            createdAt: { gte: today },
+          },
+          _sum: { totalAmount: true },
+          _count: { id: true },
+        });
+
+        // Low stock count
+        const lowStockCount = await this.prisma.product.count({
+          where: {
+            storeId: store.id,
+            deletedAt: null,
+            quantity: { lte: this.prisma.product.fields.minStock }, // Simplified check
+          },
+        });
+
+        return {
+          id: store.id,
+          name: store.name,
+          revenueToday: Number(stats._sum.totalAmount || 0),
+          transactionsToday: stats._count.id,
+          sellerCount: store._count.sellers,
+          lowStockCount,
+        };
+      }),
+    );
+
+    return summaries;
+  }
 }

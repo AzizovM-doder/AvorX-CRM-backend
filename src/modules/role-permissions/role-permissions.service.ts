@@ -15,76 +15,23 @@ export class RolePermissionsService implements OnModuleInit {
     const roles = [Role.SUPERADMIN, Role.MANAGER, Role.SELLER];
 
     for (const role of roles) {
-      const existing = await this.prisma.rolePermission.findUnique({
-        where: { role },
-      });
-
-      let defaultPages: string[] = ['/dashboard']; // Main dashboard accessible to all
+      let defaultPages: string[] = ['/dashboard'];
       if (role === Role.SUPERADMIN) {
-        defaultPages = [
-          '/dashboard',
-          '/dashboard/admin',
-          '/dashboard/stores',
-          '/dashboard/subscriptions',
-          '/dashboard/audit',
-          '/dashboard/requests',
-          '/dashboard/promo',
-          '/dashboard/ai-chat',
-          '/dashboard/analytics',
-          '/dashboard/reports',
-          '/dashboard/users',
-          '/dashboard/settings',
-        ];
+        defaultPages = ['/dashboard', '/dashboard/admin', '/dashboard/stores', '/dashboard/subscriptions', '/dashboard/audit', '/dashboard/requests', '/dashboard/promo', '/dashboard/ai-chat', '/dashboard/analytics', '/dashboard/reports', '/dashboard/users', '/dashboard/settings', '/dashboard/permissions'];
       } else if (role === Role.MANAGER) {
-        defaultPages = [
-          '/dashboard',
-          '/dashboard/pos',
-          '/dashboard/customers',
-          '/dashboard/inventory',
-          '/dashboard/history',
-          '/dashboard/returns',
-          '/dashboard/defective',
-          '/dashboard/promo',
-          '/dashboard/ai-chat',
-          '/dashboard/analytics',
-          '/dashboard/reports',
-          '/dashboard/users',
-          '/dashboard/subscriptions',
-          '/dashboard/settings',
-        ];
+        defaultPages = ['/dashboard', '/dashboard/pos', '/dashboard/customers', '/dashboard/inventory', '/dashboard/history', '/dashboard/returns', '/dashboard/defective', '/dashboard/promo', '/dashboard/ai-chat', '/dashboard/analytics', '/dashboard/reports', '/dashboard/users', '/dashboard/stores', '/dashboard/inventory/global', '/dashboard/subscriptions', '/dashboard/settings'];
       } else if (role === Role.SELLER) {
-        defaultPages = [
-          '/dashboard',
-          '/dashboard/pos',
-          '/dashboard/customers',
-          '/dashboard/history',
-          '/dashboard/returns',
-          '/dashboard/defective',
-          '/dashboard/settings',
-        ];
+        defaultPages = ['/dashboard', '/dashboard/pos', '/dashboard/customers', '/dashboard/history', '/dashboard/returns', '/dashboard/defective', '/dashboard/settings'];
       }
 
-      if (!existing) {
-        await this.prisma.rolePermission.create({
-          data: {
-            role,
-            pages: defaultPages,
-          },
-        });
-      } else {
-        // Migration: ensure existing rows get new pages
-        const newPages = ['/dashboard', '/dashboard/history', '/dashboard/returns', '/dashboard/defective'];
-        if (role === Role.MANAGER) {
-          newPages.push('/dashboard/subscriptions');
-        }
-        const pagesToAdd = newPages.filter(p => !existing.pages.includes(p));
-        if (pagesToAdd.length > 0) {
-          await this.prisma.rolePermission.update({
-            where: { role },
-            data: { pages: [...existing.pages, ...pagesToAdd] },
-          });
-        }
-      }
+      await this.prisma.rolePermission.upsert({
+        where: { role },
+        update: { pages: defaultPages }, // Force update to include new pages
+        create: {
+          role,
+          pages: defaultPages,
+        },
+      });
     }
   }
 

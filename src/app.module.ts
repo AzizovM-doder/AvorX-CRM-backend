@@ -1,5 +1,6 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CommonModule } from './common/common.module';
@@ -25,6 +26,7 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { RolePermissionsModule } from './modules/role-permissions/role-permissions.module';
 import { DefectiveModule } from './modules/defective/defective.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { StoresModule } from './modules/stores/stores.module';
 
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SubscriptionGuard } from './modules/subscriptions/guards/subscription.guard';
@@ -52,9 +54,11 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
     SubscriptionsModule,
     AnalyticsModule,
     AuditModule,
-    // TelegramModule,
+    TelegramModule,
     AIAnalyticsModule,
+    EventEmitterModule.forRoot(),
     UsersModule,
+    StoresModule,
     SupplierModule,
     PurchaseOrderModule,
     TenantModule,

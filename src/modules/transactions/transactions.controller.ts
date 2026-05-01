@@ -71,9 +71,11 @@ export class TransactionsController {
   @ApiResponse({ status: 401, description: 'Авторизатсия талаб карда мешавад' })
   @ApiQuery({ name: 'sellerId', required: false, type: String, description: 'ID-и фурӯшанда барои филтр' })
   findAll(
-    @CurrentUser('storeId') storeId: string,
+    @CurrentUser('storeId') userStoreId: string,
     @Query('sellerId') sellerId?: string,
+    @Query('storeId') queryStoreId?: string
   ) {
+    const storeId = queryStoreId || userStoreId;
     return this.transactionsService.findAll(storeId, sellerId);
   }
 }

@@ -52,7 +52,11 @@ export class ProductsController {
   @Get()
   @ApiOperation({ summary: 'Рӯйхати ҳамаи маҳсулоти мағоза' })
   @ApiResponse({ status: 200, description: 'Рӯйхати маҳсулоти мағоза' })
-  findAll(@CurrentUser('storeId') storeId: string) {
+  findAll(
+    @CurrentUser('storeId') userStoreId: string,
+    @Query('storeId') queryStoreId?: string
+  ) {
+    const storeId = queryStoreId || userStoreId;
     return this.productsService.findAll(storeId);
   }
 
@@ -78,5 +82,23 @@ export class ProductsController {
   })
   remove(@Param('id') id: string) {
     return this.productsService.remove(id);
+  }
+
+  @Get('global/search')
+  @Roles(Role.MANAGER, Role.SUPERADMIN)
+  @ApiOperation({
+    summary: 'Ҷустуҷӯи маҳсулот дар ҳамаи мағозаҳои таҳти идора',
+    description: 'Ҷустуҷӯи маҳсулот бо ном ё штрих-код дар ҳамаи мағозаҳое, ки ба менеҷери ҷорӣ вобастаанд.',
+  })
+  @ApiQuery({ name: 'q', description: 'Матни ҷустуҷӯ (ном ё штрих-код)', type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'Натиҷаҳои ҷустуҷӯ муваффақона дарёфт шуданд',
+  })
+  globalSearch(
+    @Query('q') query: string,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.productsService.globalSearch(query, userId);
   }
 }

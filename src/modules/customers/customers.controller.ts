@@ -36,7 +36,11 @@ export class CustomersController {
   })
   @ApiResponse({ status: 200, description: 'Рӯйхати мизоҷони мағоза' })
   @ApiResponse({ status: 401, description: 'Авторизатсия талаб карда мешавад' })
-  findAll(@CurrentUser('storeId') storeId: string) {
+  findAll(
+    @CurrentUser('storeId') userStoreId: string,
+    @Query('storeId') queryStoreId?: string
+  ) {
+    const storeId = queryStoreId || userStoreId;
     return this.customersService.findAll(storeId);
   }
 

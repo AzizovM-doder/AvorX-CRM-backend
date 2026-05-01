@@ -80,8 +80,15 @@ export class UsersController {
 
   @Get('staff')
   @Roles(Role.SUPERADMIN, Role.MANAGER)
-  @ApiOperation({ summary: 'Дарёфти рӯйхати кормандони мағоза' })
-  getStaff(@CurrentUser('storeId') storeId: string) {
+  @ApiOperation({ summary: 'Дарёфти рӯйхати кормандон' })
+  getStaff(
+    @CurrentUser('storeId') storeId: string,
+    @CurrentUser() user: any,
+  ) {
+    const userRole = user?.role;
+    if (userRole === 'SUPERADMIN') {
+      return this.usersService.findAll();
+    }
     return this.usersService.findByStore(storeId);
   }
 
@@ -90,7 +97,16 @@ export class UsersController {
   @UseGuards(LimitsGuard)
   @CheckLimit(LimitType.USERS)
   @ApiOperation({ summary: 'Илова кардани корманди нав' })
-  createStaff(@CurrentUser('storeId') storeId: string, @Body() data: any) {
+  createStaff(
+    @CurrentUser('storeId') currentStoreId: string,
+    @CurrentUser() user: any,
+    @Body() data: any
+  ) {
+    const userRole = user?.role;
+    const storeId = userRole === 'SUPERADMIN' ? (data.storeId || currentStoreId) : currentStoreId;
+    if (!storeId) {
+      throw new Error('storeId is required to assign a seller to a store.');
+    }
     return this.usersService.createStaff(storeId, data);
   }
 
@@ -102,6 +118,42 @@ export class UsersController {
     @Param('id') id: string,
   ) {
     return this.usersService.removeStaff(id, storeId);
+  }
+
+  @Get('managed-sellers')
+  @Roles(Role.MANAGER)
+  @ApiOperation({
+    summary: 'Рӯйхати ҳамаи фурӯшандагони таҳти идора',
+    description: 'Дарёфти рӯйхати фурӯшандагон аз ҳамаи мағозаҳои таҳти идораи менеҷери ҷорӣ.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Рӯйхати фурӯшандагон муваффақона дарёфт шуд',
+  })
+  getManagedSellers(@CurrentUser('userId') userId: string) {
+    return this.usersService.findManagedSellers(userId);
+  }
+
+  @Patch('sellers/:id/move')
+  @Roles(Role.MANAGER)
+  @ApiOperation({
+    summary: 'Иваз кардани мағозаи фурӯшанда',
+    description: 'Гузаронидани фурӯшанда аз як мағоза ба мағозаи дигаре, ки таҳти идораи ҳамон менеҷер аст.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Фурӯшанда муваффақона ба мағозаи нав гузаронида шуд',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Шумо ҳуқуқи идоракунии ин фурӯшанда ё мағозаро надоред',
+  })
+  moveSeller(
+    @Param('id') id: string,
+    @CurrentUser('userId') userId: string,
+    @Body('storeId') storeId: string,
+  ) {
+    return this.usersService.moveSeller(id, storeId, userId);
   }
 
   @Get('telegram-link')

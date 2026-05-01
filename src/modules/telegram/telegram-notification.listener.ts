@@ -1,0 +1,68 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { OnEvent } from '@nestjs/event-emitter';
+import { SystemEvents } from '../../common/events/system-events.enum';
+import { TelegramService } from './telegram.service';
+
+@Injectable()
+export class TelegramNotificationListener {
+  private readonly logger = new Logger(TelegramNotificationListener.name);
+
+  constructor(private readonly telegramService: TelegramService) {}
+
+  @OnEvent(SystemEvents.PRODUCT_LOW_STOCK)
+  async handleLowStockEvent(payload: { storeId: string; productName: string; quantity: number; minStock: number }) {
+    this.logger.log(`Handling low stock event for ${payload.productName}`);
+    const message = 
+      `⚠️ <b>Огоҳии камшавии мол дар анбор!</b>\n\n` +
+      `Маҳсулот: <b>${payload.productName}</b>\n` +
+      `Миқдори боқимонда: <b>${payload.quantity}</b>\n` +
+      `Ҳадди ақал (Min Stock): ${payload.minStock}\n\n` +
+      `<i>Лутфан анборро тафтиш кунед.</i>`;
+    
+    await this.telegramService.notifyStoreManagers(payload.storeId, message);
+  }
+
+  @OnEvent(SystemEvents.TRANSACTION_CREATED)
+  async handleTransactionCreated(payload: { storeId: string; totalAmount: any; paymentMethod: string; sellerId: string }) {
+    this.logger.log(`Handling transaction created event for store ${payload.storeId}`);
+    const message = 
+      `💰 <b>Фурӯши нав!</b>\n\n` +
+      `🏢 Мағоза: ${payload.storeId}\n` +
+      `💵 Маблағ: <b>${payload.totalAmount} TJS</b>\n` +
+      `💳 Намуд: ${payload.paymentMethod}\n` +
+      `👤 Фурӯшанда: ${payload.sellerId}\n` +
+      `📅 Сана: ${new Date().toLocaleString()}`;
+    
+    await this.telegramService.notifyStoreManagers(payload.storeId, message);
+  }
+
+
+  @OnEvent(SystemEvents.SUBSCRIPTION_REQUEST_CREATED)
+  async handleSubscriptionRequest(payload: { storeName: string; tier: string; userName: string }) {
+    this.logger.log(`Handling subscription request event`);
+    // Notify all SuperAdmins (we can find them in the service or here)
+    const message = 
+      `💎 <b>Дархости нави обуна!</b>\n\n` +
+      `Мағоза: <b>${payload.storeName}</b>\n` +
+      `Тариф: <b>${payload.tier}</b>\n` +
+      `Корбар: ${payload.userName}\n\n` +
+      `<i>Лутфан дар панели SuperAdmin тасдиқ кунед.</i>`;
+    
+    // For now, notify the "System" or specific chat if configured
+    // In a real app, we'd find all users with Role.SUPERADMIN and telegramChatId
+    await this.telegramService.sendMessage(process.env.TELEGRAM_ADMIN_CHAT_ID || '', message);
+  }
+
+  @OnEvent(SystemEvents.AUDIT_SENSITIVE_ACTION)
+  async handleSensitiveAction(payload: { storeId: string; action: string; userName: string; details: string }) {
+    this.logger.log(`Handling sensitive audit action: ${payload.action}`);
+    const message = 
+      `🛡️ <b>Огоҳии Амниятӣ!</b>\n\n` +
+      `Амал: <b>${payload.action}</b>\n` +
+      `Иҷрокунанда: <b>${payload.userName}</b>\n` +
+      `Тафсилот: ${payload.details}\n\n` +
+      `Вақт: ${new Date().toLocaleString()}`;
+    
+    await this.telegramService.notifyStoreManagers(payload.storeId, message);
+  }
+}

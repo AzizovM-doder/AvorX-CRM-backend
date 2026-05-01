@@ -66,4 +66,27 @@ export class ProductsService {
       data: { deletedAt: new Date() },
     });
   }
+
+  async globalSearch(query: string, managerId: string) {
+    const stores = await this.prisma.store.findMany({
+      where: { managerId, deletedAt: null },
+      select: { id: true },
+    });
+    const storeIds = stores.map((s) => s.id);
+
+    return this.prisma.product.findMany({
+      where: {
+        storeId: { in: storeIds },
+        deletedAt: null,
+        OR: [
+          { name: { contains: query, mode: 'insensitive' } },
+          { barcode: { contains: query, mode: 'insensitive' } },
+        ],
+      },
+      include: {
+        store: { select: { name: true } },
+      },
+      orderBy: { name: 'asc' },
+    });
+  }
 }

@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TelegramService } from './telegram.service';
 import { TelegramUpdate } from './telegram.update';
 import { TelegramJobsService } from './telegram-jobs.service';
+import { TelegramNotificationListener } from './telegram-notification.listener';
 
 @Module({
   imports: [
@@ -16,7 +17,12 @@ import { TelegramJobsService } from './telegram-jobs.service';
       inject: [ConfigService],
     }),
   ],
-  providers: [TelegramService, TelegramUpdate, TelegramJobsService],
+  providers: [
+    TelegramService, 
+    TelegramUpdate, 
+    TelegramJobsService,
+    TelegramNotificationListener
+  ],
   exports: [TelegramService],
 })
 export class TelegramModule {}

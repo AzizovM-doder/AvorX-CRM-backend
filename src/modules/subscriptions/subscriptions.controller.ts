@@ -31,6 +31,8 @@ import { LimitsService } from './limits.service';
 import { LimitType } from './constants/limits.constant';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { SkipSubscriptionCheck } from './decorators/skip-subscription.decorator';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { SystemEvents } from '../../common/events/system-events.enum';
 
 @ApiTags('Обунаҳо')
 @ApiBearerAuth()
@@ -42,6 +44,7 @@ export class SubscriptionsController {
     private readonly subscriptionsService: SubscriptionsService,
     private readonly limitsService: LimitsService,
     private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Get('my-limits')
@@ -189,13 +192,26 @@ export class SubscriptionsController {
       throw new BadRequestException('You already have a pending request.');
     }
 
-    return this.prisma.subscriptionRequest.create({
+    const request = await this.prisma.subscriptionRequest.create({
       data: {
         userId: user.userId,
         storeId: user.storeId || null,
         requestedTier: body.requestedTier,
       },
+      include: {
+        store: true,
+        user: true,
+      },
     });
+
+    // Emit event for Telegram notification
+    this.eventEmitter.emit(SystemEvents.SUBSCRIPTION_REQUEST_CREATED, {
+      storeName: request.store?.name || 'Бе мағоза',
+      tier: request.requestedTier,
+      userName: request.user.name,
+    });
+
+    return request;
   }
 
   @Delete('requests/:id')

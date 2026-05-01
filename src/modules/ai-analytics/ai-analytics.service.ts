@@ -210,7 +210,7 @@ export class AIAnalyticsService {
 
     try {
       const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
+        model: 'gemini-2.5-flash-lite',
       });
       const prompt = `Act as a professional industrial business consultant. 
       Analyze these store metrics for the current period:
@@ -218,7 +218,7 @@ export class AIAnalyticsService {
       - Number of Sales: ${count}
       - Store ID: ${storeId}
       
-      Provide a concise (2-3 sentences) professional insight in Russian, focusing on trends and actionable advice for a store manager. 
+      Provide a concise (2-3 sentences) professional insight in Russian or Tajiki, focusing on trends and actionable advice for a store manager. 
       Do not use markdown formatting.`;
 
       const result = await model.generateContent(prompt);
@@ -264,7 +264,9 @@ export class AIAnalyticsService {
         }),
         this.prisma.transactionItem.groupBy({
           by: ['productId'],
-          where: { transaction: { storeId, type: TransactionType.SALE } },
+          where: {
+            transaction: { storeId, type: TransactionType.SALE },
+          },
           _sum: { quantity: true },
           orderBy: { _sum: { quantity: 'desc' } },
           take: 5,
@@ -549,7 +551,7 @@ export class AIAnalyticsService {
 
     try {
       const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
+        model: 'gemini-2.5-flash-lite',
       });
       const prompt = `Маҳсулот: "${name}". 
       Барои ин маҳсулот тавсифи кӯтоҳ ва касбӣ ба забони тоҷикӣ нависед (ҳадди аксар 2-3 ҷумла). 
