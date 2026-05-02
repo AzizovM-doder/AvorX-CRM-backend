@@ -13,11 +13,25 @@ export class TelegramNotificationListener {
   async handleLowStockEvent(payload: { storeId: string; productName: string; quantity: number; minStock: number }) {
     this.logger.log(`Handling low stock event for ${payload.productName}`);
     const message = 
-      `⚠️ <b>Огоҳии камшавии мол дар анбор!</b>\n\n` +
+      `⚠️ <b>ОГОҲӢ: Камшавии мол!</b>\n\n` +
+      `Маҳсулоти <b>${payload.productName}</b> аз ҳадди ақал камтар шуд.\n\n` +
+      `📦 Боқимонда: <b>${payload.quantity}</b>\n` +
+      `📉 Ҳадди ақал (Min): <b>${payload.minStock}</b>\n\n` +
+      `<i>Лутфан анборро пур кунед, то фурӯш боздошта нашавад.</i>`;
+    
+    await this.telegramService.notifyStoreManagers(payload.storeId, message);
+  }
+
+  @OnEvent(SystemEvents.DEFECTIVE_PRODUCT_REPORTED)
+  async handleDefectiveProductReported(payload: { storeId: string; productName: string; quantity: number; reason: string; reporterName: string }) {
+    this.logger.log(`Handling defective product reported event for ${payload.productName}`);
+    const message = 
+      `❌ <b>ОГОҲӢ: Маҳсулоти корношоям!</b>\n\n` +
       `Маҳсулот: <b>${payload.productName}</b>\n` +
-      `Миқдори боқимонда: <b>${payload.quantity}</b>\n` +
-      `Ҳадди ақал (Min Stock): ${payload.minStock}\n\n` +
-      `<i>Лутфан анборро тафтиш кунед.</i>`;
+      `Миқдор: <b>${payload.quantity}</b>\n` +
+      `Сабаб: <i>${payload.reason}</i>\n` +
+      `Корманд: ${payload.reporterName}\n\n` +
+      `<i>Ин маҳсулот аз анбор хориҷ карда шуд.</i>`;
     
     await this.telegramService.notifyStoreManagers(payload.storeId, message);
   }

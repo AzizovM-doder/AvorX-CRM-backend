@@ -1,6 +1,7 @@
 export enum SystemEvents {
   // Inventory
   PRODUCT_LOW_STOCK = 'product.low_stock',
+  DEFECTIVE_PRODUCT_REPORTED = 'product.defective_reported',
   
   // Transactions
   TRANSACTION_CREATED = 'transaction.created',
