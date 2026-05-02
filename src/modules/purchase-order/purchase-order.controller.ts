@@ -14,6 +14,7 @@ import { PurchaseOrderService } from './purchase-order.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { POStatus } from '@prisma/client';
+import { CreatePurchaseOrderDto, UpdatePurchaseOrderDto } from './dto/purchase-order.dto';
 
 @ApiTags('Фармоишҳои харид')
 @ApiBearerAuth()
@@ -44,12 +45,7 @@ export class PurchaseOrderController {
   @ApiOperation({ summary: 'Эҷод кардани фармоиши хариди идемпотентӣ' })
   create(
     @Query('storeId') storeId: string,
-    @Body()
-    data: {
-      supplierId: string;
-      idempotencyKey: string;
-      items: { productId: string; quantity: number; costPrice: number }[];
-    },
+    @Body() data: CreatePurchaseOrderDto,
   ) {
     return this.poService.create(storeId, data);
   }
@@ -59,11 +55,7 @@ export class PurchaseOrderController {
   update(
     @Param('id') id: string,
     @Query('storeId') storeId: string,
-    @Body()
-    data: {
-      supplierId: string;
-      items: { productId: string; quantity: number; costPrice: number }[];
-    },
+    @Body() data: UpdatePurchaseOrderDto,
   ) {
     return this.poService.update(id, storeId, data);
   }

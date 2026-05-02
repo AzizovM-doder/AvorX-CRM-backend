@@ -6,10 +6,12 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import { SkipSubscriptionCheck } from '../subscriptions/decorators/skip-subscription.decorator';
 
 @ApiTags('Мағозаҳо')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
+@SkipSubscriptionCheck()
 @Controller('stores')
 export class StoresController {
   constructor(private readonly storesService: StoresService) {}

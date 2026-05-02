@@ -91,6 +91,22 @@ export class AuthService {
         where: { id: user.id },
         data: { storeId: store.id },
       });
+
+      // Create a default FREE subscription for the new manager
+      // This ensures SubscriptionGuard and LimitsGuard have a record to work with.
+      const startsAt = new Date();
+      const endsAt = new Date();
+      endsAt.setFullYear(startsAt.getFullYear() + 10); // 10 years free tier
+
+      await this.prisma.subscription.create({
+        data: {
+          userId: user.id,
+          tier: 'FREE',
+          startsAt,
+          endsAt,
+          isActive: true,
+        },
+      });
     }
     // SUPERADMIN does not get a specific store. They manage the platform.
 

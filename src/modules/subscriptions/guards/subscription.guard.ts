@@ -75,11 +75,11 @@ export class SubscriptionGuard implements CanActivate {
       });
 
       if (!activeSub) {
-        throw new ForbiddenException({
-          statusCode: 403,
-          message: 'Active subscription required to access this resource',
-          code: 'SUBSCRIPTION_REQUIRED',
-        });
+        // Instead of throwing 403, we now allow access by default.
+        // The individual module guards (LimitsGuard, etc.) will handle 
+        // tier-specific restrictions. This prevents new users from being 
+        // locked out before they have a subscription record.
+        return true;
       }
 
       return true;

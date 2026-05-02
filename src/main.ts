@@ -16,12 +16,24 @@ async function bootstrap() {
 
   // Swagger Configuration
   const config = new DocumentBuilder()
-    .setTitle('AvorX CRM API')
+    .setTitle('AvorX Industrial CRM - API')
     .setDescription(
-      'Ҳуҷҷатгузории расмии API барои системаи AvorX. Ин интерфейс барои идоракунии мағозаҳо, обунаҳо ва амалиётҳои молиявӣ истифода мешавад.',
+      `
+      Ҳуҷҷатгузории расмии API барои системаи AvorX Industrial CRM.
+      Ин интерфейс барои идоракунии мағозаҳо, анбор, транзаксияҳо ва таҳлили AI истифода мешавад.
+
+      - **Амният**: JWT (Bearer) талаб карда мешавад.
+      - **Идемпотентӣ**: Барои транзаксияҳо \`idempotencyKey\` ҳатмист.
+      - **Маҳдудиятҳо**: Вобаста ба нақшаи обуна (Subscription Tier).
+      `,
     )
-    .setVersion('3.0')
+    .setVersion('3.4.2')
     .addBearerAuth()
+    .addTag('Маҳсулот', 'Идоракунии анбор ва маҳсулот')
+    .addTag('Транзаксияҳо', 'Фурӯш, бозгашт ва пардохти қарзҳо')
+    .addTag('Мағозаҳо', 'Идоракунии сохтори мағозаҳо')
+    .addTag('Аналитика', 'Ҳисоботҳо ва таҳлили бизнес')
+    .addTag('Фармоишҳои харид', 'Раванди таъминот ва харид аз таъминкунандагон')
     .build();
 
   const document = SwaggerModule.createDocument(app, config);

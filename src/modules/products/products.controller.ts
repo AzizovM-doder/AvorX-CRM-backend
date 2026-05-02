@@ -53,12 +53,13 @@ export class ProductsController {
   @ApiOperation({ summary: 'Рӯйхати ҳамаи маҳсулоти мағоза' })
   @ApiResponse({ status: 200, description: 'Рӯйхати маҳсулоти мағоза' })
   findAll(
+    @CurrentUser('userId') userId: string,
     @CurrentUser('storeId') userStoreId: string,
     @Query() filters: ProductFilterDto,
     @Query('storeId') queryStoreId?: string,
   ) {
     const storeId = queryStoreId || userStoreId;
-    return this.productsService.findAll(storeId, filters);
+    return this.productsService.findAll(storeId, filters, userId);
   }
 
   @Get(':id')

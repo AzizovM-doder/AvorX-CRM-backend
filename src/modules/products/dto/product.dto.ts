@@ -71,6 +71,15 @@ export class CreateProductDto {
   description?: string;
 
   @ApiProperty({
+    example: 'https://example.com/image.jpg',
+    description: 'URL-и акси маҳсулот',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  imageUrl?: string;
+
+  @ApiProperty({
     example: 'uuid-of-supplier',
     description: 'ID-и таъминкунанда',
     required: false,
@@ -83,24 +92,41 @@ export class CreateProductDto {
 export class UpdateProductDto extends PartialType(CreateProductDto) {}
 
 export class ProductFilterDto {
-  @ApiProperty({ required: false, description: 'Ҷустуҷӯ бо ном ё штрих-код' })
+  @ApiProperty({ 
+    required: false, 
+    description: 'Ҷустуҷӯ бо ном ё штрих-код (Search by name or barcode)',
+    example: 'Coca-Cola'
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
-  @ApiProperty({ required: false, description: 'Нархи ҳадди ақал' })
+  @ApiProperty({ 
+    required: false, 
+    description: 'Нархи ҳадди ақал (Minimum price filter)',
+    example: 5.0
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
   minPrice?: number;
 
-  @ApiProperty({ required: false, description: 'Нархи ҳадди аксар' })
+  @ApiProperty({ 
+    required: false, 
+    description: 'Нархи ҳадди аксар (Maximum price filter)',
+    example: 50.0
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
   maxPrice?: number;
 
-  @ApiProperty({ required: false, description: 'Танҳо маҳсулоти мавҷуда' })
+  @ApiProperty({ 
+    required: false, 
+    description: 'Танҳо маҳсулоти мавҷуда (Filter by stock availability)',
+    enum: ['true', 'false'],
+    example: 'true'
+  })
   @IsOptional()
   inStock?: string; // Query params are strings, we'll convert to boolean
 }

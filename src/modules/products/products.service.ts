@@ -19,21 +19,34 @@ export class ProductsService {
         quantity: data.quantity,
         minStock: data.minStock,
         description: data.description,
+        imageUrl: data.imageUrl,
         storeId: storeId as string,
         supplierId: supplierId || null,
       },
     });
   }
 
-  async findAll(storeId: string, filters?: any) {
-    if (!storeId) return [];
-    
+  async findAll(storeId: string, filters?: any, managerId?: string) {
     const { search, minPrice, maxPrice, inStock } = filters || {};
     
     const where: Prisma.ProductWhereInput = {
-      storeId: storeId,
       deletedAt: null,
     };
+
+    if (storeId) {
+      where.storeId = storeId;
+    } else if (managerId) {
+      // If no storeId, search all stores owned by the manager
+      const stores = await this.prisma.store.findMany({
+        where: { managerId, deletedAt: null },
+        select: { id: true },
+      });
+      const storeIds = stores.map((s) => s.id);
+      where.storeId = { in: storeIds };
+    } else {
+      // If no storeId and no managerId (should not happen for authorized users), return empty
+      return [];
+    }
 
     if (search) {
       where.OR = [

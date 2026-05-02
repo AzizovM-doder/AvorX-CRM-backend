@@ -1,0 +1,1 @@
+SELECT id FROM "Store" LIMIT 1;

@@ -19,13 +19,13 @@ model User {
   telegramChatId       String?               @unique
   telegramToken        String?               @unique
   auditLogs            AuditLog[]
+  defectives           DefectiveProduct[]
   featureAccess        FeatureAccess[]
   managedStores        Store[]               @relation("ManagerStores")
   subscriptions        Subscription[]
+  subscriptionRequests SubscriptionRequest[]
   transactions         Transaction[]
   assignedStore        Store?                @relation("StoreSellers", fields: [storeId], references: [id])
-  subscriptionRequests SubscriptionRequest[]
-  defectives           DefectiveProduct[]
 
   @@index([phone])
   @@index([telegramChatId])
@@ -34,27 +34,26 @@ model User {
 model Subscription {
   id       String            @id @default(uuid())
   userId   String
-  planId   String? // Made optional temporarily for migration
-  tier     SubscriptionTier // Keeping this for backward compatibility for now
+  planId   String?
+  tier     SubscriptionTier
   startsAt DateTime          @default(now())
   endsAt   DateTime
   isActive Boolean           @default(true)
-  user     User              @relation(fields: [userId], references: [id])
   plan     SubscriptionPlan? @relation(fields: [planId], references: [id])
+  user     User              @relation(fields: [userId], references: [id])
 }
 
 model SubscriptionPlan {
-  id          String           @id @default(uuid())
-  name        String           @unique
-  price       Decimal          @db.Decimal(10, 2)
-  description String?          @db.Text
-  features    Json // Array of feature strings
-  color       String           @default("slate")
-  isPopular   Boolean          @default(false)
-  tier        SubscriptionTier @unique // Maps to the enum
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
-
+  id            String           @id @default(uuid())
+  name          String           @unique
+  price         Decimal          @db.Decimal(10, 2)
+  description   String?
+  features      Json
+  color         String           @default("slate")
+  isPopular     Boolean          @default(false)
+  tier          SubscriptionTier @unique
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   subscriptions Subscription[]
 }
 
@@ -63,19 +62,19 @@ model Store {
   name                 String
   managerId            String
   deletedAt            DateTime?
+  auditLogs            AuditLog[]
   cashLogs             CashLog[]
   customers            Customer[]
+  defectives           DefectiveProduct[]
+  featureAccess        FeatureAccess[]
   products             Product[]
+  promoCodes           PromoCode[]
+  purchaseOrders       PurchaseOrder[]
   manager              User                  @relation("ManagerStores", fields: [managerId], references: [id])
+  subscriptionRequests SubscriptionRequest[]
+  suppliers            Supplier[]
   transactions         Transaction[]
   sellers              User[]                @relation("StoreSellers")
-  suppliers            Supplier[]
-  purchaseOrders       PurchaseOrder[]
-  auditLogs            AuditLog[]
-  featureAccess        FeatureAccess[]
-  promoCodes           PromoCode[]
-  subscriptionRequests SubscriptionRequest[]
-  defectives           DefectiveProduct[]
 }
 
 model Product {
@@ -86,16 +85,17 @@ model Product {
   costPrice   Decimal             @db.Decimal(10, 2)
   minPrice    Decimal             @db.Decimal(10, 2)
   maxPrice    Decimal             @db.Decimal(10, 2)
-  description String?             @db.Text
+  description String?
   quantity    Int                 @default(0)
   minStock    Int                 @default(0)
   supplierId  String?
   deletedAt   DateTime?
+  imageUrl    String?
+  defectives  DefectiveProduct[]
   store       Store               @relation(fields: [storeId], references: [id])
   supplier    Supplier?           @relation(fields: [supplierId], references: [id])
-  items       TransactionItem[]
   poItems     PurchaseOrderItem[]
-  defectives  DefectiveProduct[]
+  items       TransactionItem[]
 
   @@unique([storeId, barcode])
   @@index([barcode])
@@ -167,8 +167,8 @@ model AuditLog {
   before    Json?
   after     Json?
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id])
   store     Store?   @relation(fields: [storeId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
 
   @@index([storeId, createdAt])
 }
@@ -179,8 +179,8 @@ model FeatureAccess {
   storeId String
   feature String
   enabled Boolean @default(false)
-  user    User    @relation(fields: [userId], references: [id])
   store   Store   @relation(fields: [storeId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
 
   @@unique([userId, storeId, feature])
 }
@@ -202,48 +202,84 @@ model PromoCode {
 }
 
 model Supplier {
-  id        String    @id @default(uuid())
-  storeId   String
-  name      String
-  phone     String?
-  totalDebt Decimal   @default(0) @db.Decimal(10, 2)
-  deletedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-
-  store          Store           @relation(fields: [storeId], references: [id])
-  purchaseOrders PurchaseOrder[]
+  id             String          @id @default(uuid())
+  storeId        String
+  name           String
+  phone          String?
+  totalDebt      Decimal         @default(0) @db.Decimal(10, 2)
+  deletedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   products       Product[]
+  purchaseOrders PurchaseOrder[]
+  store          Store           @relation(fields: [storeId], references: [id])
 
   @@index([phone])
 }
 
 model PurchaseOrder {
-  id             String   @id @default(uuid())
-  idempotencyKey String   @unique
+  id             String              @id @default(uuid())
+  idempotencyKey String              @unique
   storeId        String
   supplierId     String
-  status         POStatus @default(DRAFT)
-  totalAmount    Decimal  @default(0) @db.Decimal(10, 2)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  store    Store               @relation(fields: [storeId], references: [id])
-  supplier Supplier            @relation(fields: [supplierId], references: [id])
-  items    PurchaseOrderItem[]
+  status         POStatus            @default(DRAFT)
+  totalAmount    Decimal             @default(0) @db.Decimal(10, 2)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  store          Store               @relation(fields: [storeId], references: [id])
+  supplier       Supplier            @relation(fields: [supplierId], references: [id])
+  items          PurchaseOrderItem[]
 
   @@index([storeId, createdAt])
 }
 
 model PurchaseOrderItem {
-  id        String  @id @default(uuid())
-  poId      String
-  productId String
-  quantity  Int
-  costPrice Decimal @db.Decimal(10, 2)
-
+  id            String        @id @default(uuid())
+  poId          String
+  productId     String
+  quantity      Int
+  costPrice     Decimal       @db.Decimal(10, 2)
   purchaseOrder PurchaseOrder @relation(fields: [poId], references: [id])
   product       Product       @relation(fields: [productId], references: [id])
+}
+
+model SubscriptionRequest {
+  id              String                    @id @default(uuid())
+  userId          String
+  storeId         String?
+  requestedTier   SubscriptionTier?
+  rejectionReason String?
+  status          SubscriptionRequestStatus @default(PENDING)
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+  store           Store?                    @relation(fields: [storeId], references: [id])
+  user            User                      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([storeId])
+}
+
+model DefectiveProduct {
+  id         String   @id @default(uuid())
+  productId  String
+  storeId    String
+  quantity   Int
+  reason     String
+  reportedBy String
+  createdAt  DateTime @default(now())
+  product    Product  @relation(fields: [productId], references: [id])
+  reporter   User     @relation(fields: [reportedBy], references: [id])
+  store      Store    @relation(fields: [storeId], references: [id])
+
+  @@index([storeId, createdAt])
+}
+
+model RolePermission {
+  id        String   @id @default(uuid())
+  role      Role     @unique
+  pages     String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum Role {
@@ -289,45 +325,4 @@ enum SubscriptionRequestStatus {
   APPROVED
   REJECTED
   CANCELLED
-}
-
-model SubscriptionRequest {
-  id              String                    @id @default(uuid())
-  userId          String
-  storeId         String?
-  requestedTier   SubscriptionTier?
-  rejectionReason String?                   @db.Text
-  status          SubscriptionRequestStatus @default(PENDING)
-  createdAt       DateTime                  @default(now())
-  updatedAt       DateTime                  @updatedAt
-
-  user  User   @relation(fields: [userId], references: [id])
-  store Store? @relation(fields: [storeId], references: [id])
-
-  @@index([userId])
-  @@index([storeId])
-}
-
-model DefectiveProduct {
-  id          String   @id @default(uuid())
-  productId   String
-  storeId     String
-  quantity    Int
-  reason      String   @db.Text
-  reportedBy  String
-  createdAt   DateTime @default(now())
-
-  product    Product  @relation(fields: [productId], references: [id])
-  store      Store    @relation(fields: [storeId], references: [id])
-  reporter   User     @relation(fields: [reportedBy], references: [id])
-
-  @@index([storeId, createdAt])
-}
-
-model RolePermission {
-  id        String   @id @default(uuid())
-  role      Role     @unique
-  pages     String[] // Array of allowed paths like ['/dashboard/pos', '/dashboard/inventory']
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
