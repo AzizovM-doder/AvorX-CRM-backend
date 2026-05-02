@@ -18,7 +18,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
+import { CreateProductDto, UpdateProductDto, ProductFilterDto } from './dto/product.dto';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -38,7 +38,7 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Post()
-  @Roles(Role.SUPERADMIN, Role.MANAGER)
+  @Roles(Role.SUPERADMIN, Role.MANAGER, Role.SELLER)
   @CheckLimit(LimitType.PRODUCTS)
   @ApiOperation({ summary: 'Илова кардани маҳсулоти нав' })
   @ApiResponse({ status: 201, description: 'Маҳсулот муваффақона илова шуд' })
@@ -54,10 +54,11 @@ export class ProductsController {
   @ApiResponse({ status: 200, description: 'Рӯйхати маҳсулоти мағоза' })
   findAll(
     @CurrentUser('storeId') userStoreId: string,
-    @Query('storeId') queryStoreId?: string
+    @Query() filters: ProductFilterDto,
+    @Query('storeId') queryStoreId?: string,
   ) {
     const storeId = queryStoreId || userStoreId;
-    return this.productsService.findAll(storeId);
+    return this.productsService.findAll(storeId, filters);
   }
 
   @Get(':id')

@@ -25,23 +25,54 @@ export class ProductsService {
     });
   }
 
-  async findAll(storeId: string) {
+  async findAll(storeId: string, filters?: any) {
     if (!storeId) return [];
+    
+    const { search, minPrice, maxPrice, inStock } = filters || {};
+    
+    const where: Prisma.ProductWhereInput = {
+      storeId: storeId,
+      deletedAt: null,
+    };
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { barcode: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (minPrice !== undefined) {
+      where.maxPrice = { ...where.maxPrice as any, gte: Number(minPrice) };
+    }
+
+    if (maxPrice !== undefined) {
+      where.maxPrice = { ...where.maxPrice as any, lte: Number(maxPrice) };
+    }
+
+    if (inStock === 'true') {
+      where.quantity = { gt: 0 };
+    } else if (inStock === 'false') {
+      where.quantity = { lte: 0 };
+    }
+
     return this.prisma.product.findMany({
-      where: {
-        storeId: storeId,
-        deletedAt: null, // Only active products
-      },
+      where,
       include: {
         store: true,
         supplier: true,
       },
+      orderBy: { name: 'asc' },
     });
   }
 
   async findOne(id: string) {
     const product = await this.prisma.product.findUnique({
       where: { id },
+      include: {
+        store: { select: { name: true } },
+        supplier: { select: { name: true } },
+      },
     });
 
     if (!product || product.deletedAt) {

@@ -18,6 +18,7 @@ import { SubscriptionService } from './subscription.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CreateSubscriptionPlanDto, UpdateSubscriptionPlanDto } from './dto/subscription-plan.dto';
 
 @ApiTags('Subscription Plans')
 @ApiBearerAuth()
@@ -29,7 +30,7 @@ export class SubscriptionController {
   @Post()
   @Roles('SUPERADMIN')
   @ApiOperation({ summary: 'Create a new subscription plan (SuperAdmin only)' })
-  createPlan(@Body() body: any) {
+  createPlan(@Body() body: CreateSubscriptionPlanDto) {
     return this.subscriptionService.createPlan(body);
   }
 
@@ -43,7 +44,7 @@ export class SubscriptionController {
   @Patch(':id')
   @Roles('SUPERADMIN')
   @ApiOperation({ summary: 'Update a subscription plan (SuperAdmin only)' })
-  updatePlan(@Param('id') id: string, @Body() body: any) {
+  updatePlan(@Param('id') id: string, @Body() body: UpdateSubscriptionPlanDto) {
     return this.subscriptionService.updatePlan(id, body);
   }
 

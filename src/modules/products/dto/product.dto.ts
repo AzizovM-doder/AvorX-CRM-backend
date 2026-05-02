@@ -81,3 +81,27 @@ export class CreateProductDto {
 }
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {}
+
+export class ProductFilterDto {
+  @ApiProperty({ required: false, description: 'Ҷустуҷӯ бо ном ё штрих-код' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiProperty({ required: false, description: 'Нархи ҳадди ақал' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minPrice?: number;
+
+  @ApiProperty({ required: false, description: 'Нархи ҳадди аксар' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  maxPrice?: number;
+
+  @ApiProperty({ required: false, description: 'Танҳо маҳсулоти мавҷуда' })
+  @IsOptional()
+  inStock?: string; // Query params are strings, we'll convert to boolean
+}
+

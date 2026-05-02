@@ -4,6 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CreateSubscriptionPlanDto, UpdateSubscriptionPlanDto } from './dto/subscription-plan.dto';
 
 @Injectable()
 export class SubscriptionService {
@@ -13,7 +14,7 @@ export class SubscriptionService {
   // SUBSCRIPTION PLANS (SuperAdmin Only)
   // ============================================
 
-  async createPlan(data: any) {
+  async createPlan(data: CreateSubscriptionPlanDto) {
     const existing = await this.prisma.subscriptionPlan.findUnique({
       where: { name: data.name },
     });
@@ -39,7 +40,7 @@ export class SubscriptionService {
     });
   }
 
-  async updatePlan(id: string, data: any) {
+  async updatePlan(id: string, data: UpdateSubscriptionPlanDto) {
     const plan = await this.prisma.subscriptionPlan.findUnique({
       where: { id },
     });

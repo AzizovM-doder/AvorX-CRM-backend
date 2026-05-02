@@ -15,7 +15,7 @@ async function listModels() {
     // However, let's try 'gemini-1.5-flash-8b' or check the documentation.
     
     console.log('Testing models...');
-    const models = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro', 'gemini-1.0-pro'];
+    const models = ['gemini-2.0-flash', 'gemini-flash-latest', 'gemini-pro-latest'];
     
     for (const modelName of models) {
       try {

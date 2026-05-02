@@ -19,8 +19,8 @@ export interface TierLimits {
  */
 export const TIER_LIMITS: Record<SubscriptionTier, TierLimits> = {
   [SubscriptionTier.FREE]: {
-    maxProducts: 30,
-    maxUsers: 1,    // Only the manager themselves, no sellers
+    maxProducts: 50,
+    maxUsers: 3,    // Manager + 2 sellers
     maxStores: 1,
   },
   [SubscriptionTier.LITE]: {

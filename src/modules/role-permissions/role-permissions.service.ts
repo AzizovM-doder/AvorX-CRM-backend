@@ -21,17 +21,22 @@ export class RolePermissionsService implements OnModuleInit {
       } else if (role === Role.MANAGER) {
         defaultPages = ['/dashboard', '/dashboard/pos', '/dashboard/customers', '/dashboard/inventory', '/dashboard/history', '/dashboard/returns', '/dashboard/defective', '/dashboard/promo', '/dashboard/ai-chat', '/dashboard/analytics', '/dashboard/reports', '/dashboard/users', '/dashboard/stores', '/dashboard/inventory/global', '/dashboard/subscriptions', '/dashboard/settings'];
       } else if (role === Role.SELLER) {
-        defaultPages = ['/dashboard', '/dashboard/pos', '/dashboard/customers', '/dashboard/history', '/dashboard/returns', '/dashboard/defective', '/dashboard/settings'];
+        defaultPages = ['/dashboard', '/dashboard/pos', '/dashboard/customers', '/dashboard/inventory', '/dashboard/history', '/dashboard/returns', '/dashboard/defective', '/dashboard/settings'];
       }
 
-      await this.prisma.rolePermission.upsert({
-        where: { role },
-        update: { pages: defaultPages }, // Force update to include new pages
-        create: {
-          role,
-          pages: defaultPages,
-        },
-      });
+      // Only create if doesn't exist. This prevents overwriting user-defined permissions in the UI.
+      const existing = await this.prisma.rolePermission.findUnique({ where: { role } });
+      if (!existing) {
+        await this.prisma.rolePermission.create({
+          data: {
+            role,
+            pages: defaultPages,
+          },
+        });
+      } else {
+        // Optional: Merge new system pages if they are missing from defaults but were recently added to code
+        // For now, we respect the DB as the source of truth to avoid the "reverting" bug.
+      }
     }
   }
 

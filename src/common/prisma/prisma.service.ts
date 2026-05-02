@@ -41,7 +41,8 @@ export class PrismaService
               'SubscriptionPlan',
               'Subscription',
               'AuditLog',
-              'Product',
+              'TransactionItem',
+              'PurchaseOrderItem',
             ];
             if (skipModels.includes(model)) {
               return query(args);
