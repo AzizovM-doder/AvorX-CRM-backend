@@ -48,7 +48,7 @@ export class PurchaseOrderService {
     if (existing) return existing;
 
     const totalAmount = data.items.reduce(
-      (sum, item) => sum + item.quantity * item.costPrice,
+      (sum, item) => sum + Number(item.quantity) * Number(item.costPrice),
       0,
     );
 
@@ -75,8 +75,8 @@ export class PurchaseOrderService {
     id: string,
     storeId: string,
     data: {
-      supplierId: string;
-      items: { productId: string; quantity: number; costPrice: number }[];
+      supplierId?: string;
+      items?: { productId: string; quantity: number; costPrice: number }[];
     },
   ) {
     const po = await this.findOne(id, storeId);
@@ -86,25 +86,31 @@ export class PurchaseOrderService {
       );
     }
 
-    const totalAmount = data.items.reduce(
-      (sum, item) => sum + item.quantity * item.costPrice,
+    const supplierId = data.supplierId ?? po.supplierId;
+    const items = data.items ?? po.items;
+
+    const totalAmount = items.reduce(
+      (sum, item) => sum + Number(item.quantity) * Number(item.costPrice),
       0,
     );
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.purchaseOrderItem.deleteMany({ where: { poId: id } });
+      if (data.items) {
+        await tx.purchaseOrderItem.deleteMany({ where: { poId: id } });
+      }
+      
       return tx.purchaseOrder.update({
         where: { id },
         data: {
-          supplierId: data.supplierId,
+          supplierId,
           totalAmount,
-          items: {
+          items: data.items ? {
             create: data.items.map((item) => ({
               productId: item.productId,
               quantity: item.quantity,
               costPrice: item.costPrice,
             })),
-          },
+          } : undefined,
         },
         include: { items: true },
       });

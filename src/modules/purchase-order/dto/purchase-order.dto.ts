@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsArray, ValidateNested, IsNumber, Min, IsUUID } from 'class-validator';
+import { IsString, IsNotEmpty, IsArray, ValidateNested, IsNumber, Min, IsUUID, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class PurchaseOrderItemDto {
@@ -50,5 +50,3 @@ export class UpdatePurchaseOrderDto {
   @Type(() => PurchaseOrderItemDto)
   items?: PurchaseOrderItemDto[];
 }
-
-import { IsOptional } from 'class-validator';
