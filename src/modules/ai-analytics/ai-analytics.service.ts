@@ -198,12 +198,38 @@ export class AIAnalyticsService {
     const revenue = Number(summary._sum.totalAmount || 0);
     const count = summary._count.id;
 
+    // Calculate COGS and Clean Earned
+    const items = await this.prisma.transactionItem.findMany({
+      where: { transaction: { storeId, type: TransactionType.SALE } },
+      include: { product: { select: { costPrice: true } } }
+    });
+
+    let totalCogs = 0;
+    for (const item of items) {
+      totalCogs += Number(item.product?.costPrice || 0) * item.quantity;
+    }
+    const cleanEarned = revenue - totalCogs;
+
+    // Calculate Spent
+    const poAggregate = await this.prisma.purchaseOrder.aggregate({
+      where: { storeId, status: 'RECEIVED' },
+      _sum: { totalAmount: true }
+    });
+    const spent = Number(poAggregate._sum.totalAmount || 0);
+
+    // Calculate Given Debt
+    const debtAggregate = await this.prisma.transaction.aggregate({
+      where: { storeId, type: TransactionType.SALE, paymentMethod: 'DEBT' },
+      _sum: { totalAmount: true }
+    });
+    const givenDebt = Number(debtAggregate._sum.totalAmount || 0);
+
     if (!this.genAI) {
       return {
         summary:
-          'AI summary unavailable (API key missing). Your store has ' +
+          'Хулосаи AI дастрас нест (калиди API мавҷуд нест). Фурӯши шумо имрӯз ' +
           count +
-          ' sales today.',
+          ' адад мебошад.',
         generatedAt: new Date(),
       };
     }
@@ -212,14 +238,15 @@ export class AIAnalyticsService {
       const model = this.genAI.getGenerativeModel({
         model: 'gemini-2.0-flash',
       });
-      const prompt = `Act as a professional industrial business consultant. 
-      Analyze these store metrics for the current period:
-      - Total Revenue: ${revenue} TJS
-      - Number of Sales: ${count}
-      - Store ID: ${storeId}
+      const prompt = `Амнчун як мушовири касбии тиҷоратӣ баромад кунед. 
+      Нишондиҳандаҳои молиявии зеринро барои мағоза таҳлил кунед:
+      - Даромади умумӣ (Revenue): ${revenue} сомонӣ
+      - Миқдори фурӯшҳо: ${count}
+      - Фоидаи соф (Clean Earned): ${cleanEarned} сомонӣ
+      - Хароҷот барои мол (Spent/Purchases): ${spent} сомонӣ
+      - Қарзҳои додашуда (Debt Given): ${givenDebt} сомонӣ
       
-      Provide a concise (2-3 sentences) professional insight in Russian or Tajiki, focusing on trends and actionable advice for a store manager. 
-      Do not use markdown formatting.`;
+      Хулосаи касбӣ ва тавсияҳои муфидро барои менеҷери мағоза дар 2-3 ҷумла бо забони тоҷикӣ пешниҳод кунед. Фақат хулосаро бе истифодаи markdown (бе ситорачаҳо ва ғайра) нависед.`;
 
       const result = await model.generateContent(prompt);
       const response = await result.response;
@@ -233,11 +260,11 @@ export class AIAnalyticsService {
       this.logger.error('Gemini AI Error:', error);
       return {
         summary:
-          'Your store has ' +
+          'Фурӯши шумо ' +
           count +
-          ' sales with total revenue of ' +
+          ' бо даромади умумии ' +
           revenue +
-          ' TJS. AI insight failed.',
+          ' сомонӣ мебошад. Хулосаи AI ноком шуд.',
         generatedAt: new Date(),
       };
     }

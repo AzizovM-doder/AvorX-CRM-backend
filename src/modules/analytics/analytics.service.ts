@@ -65,8 +65,38 @@ export class AnalyticsService {
       },
     });
 
+    const givenDebt = paymentMethods.find(p => p.paymentMethod === 'DEBT')?._sum.totalAmount || 0;
+
+    // Calculate COGS and Clean Earned
+    const items = await this.prisma.transactionItem.findMany({
+      where: { transaction: where },
+      include: { product: { select: { costPrice: true } } }
+    });
+
+    let totalCogs = 0;
+    for (const item of items) {
+      totalCogs += Number(item.product?.costPrice || 0) * item.quantity;
+    }
+    const cleanEarned = totalRevenue - totalCogs;
+
+    // Calculate Spent (Purchase Orders)
+    const poWhere: any = {
+      createdAt: { gte: startDate, lte: endDate },
+      status: 'RECEIVED'
+    };
+    if (storeId) poWhere.storeId = storeId;
+    
+    const poAggregate = await this.prisma.purchaseOrder.aggregate({
+      where: poWhere,
+      _sum: { totalAmount: true }
+    });
+    const spent = Number(poAggregate._sum.totalAmount || 0);
+
     return {
       totalRevenue,
+      cleanEarned,
+      spent,
+      givenDebt: Number(givenDebt),
       transactionCount,
       avgOrderValue,
       paymentMethods: paymentMethods.map((p) => ({
