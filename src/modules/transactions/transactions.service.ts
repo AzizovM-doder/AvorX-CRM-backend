@@ -273,12 +273,19 @@ export class TransactionsService {
     return transaction;
   }
 
-  async findAll(storeId: string, sellerId?: string) {
+  async findAll(storeId?: string, sellerId?: string) {
+    const where: Prisma.TransactionWhereInput = {};
+    
+    if (storeId) {
+      where.storeId = storeId;
+    }
+
+    if (sellerId) {
+      where.sellerId = sellerId;
+    }
+
     return this.prisma.transaction.findMany({
-      where: {
-        storeId,
-        ...(sellerId ? { sellerId } : {}),
-      },
+      where,
       include: {
         items: { include: { product: true } },
         seller: true,

@@ -26,7 +26,7 @@ export class ProductsService {
     });
   }
 
-  async findAll(storeId: string, filters?: any, managerId?: string) {
+  async findAll(storeId?: string, filters?: any, managerId?: string) {
     const { search, minPrice, maxPrice, inStock } = filters || {};
     
     const where: Prisma.ProductWhereInput = {
