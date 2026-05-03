@@ -2,6 +2,9 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { PrismaService } from './common/prisma/prisma.service';
+import * as bcrypt from 'bcryptjs';
+import { Role } from '@prisma/client';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -52,36 +55,38 @@ async function bootstrap() {
   });
 
   const port = process.env.PORT ?? 3001;
+  
+
+
   await app.listen(port);
 
-  // Auto-seed if database is empty
+  console.log(`Backend is running on: http://localhost:${port}/api/v1`);
+  console.log(`Swagger documentation: http://localhost:${port}/api/docs`);
+
+  // Auto-seed if database is empty - After listen to ensure Prisma is ready
   try {
-    const { PrismaService } = require('./common/prisma/prisma.service');
-    const bcrypt = require('bcryptjs');
     const prisma = app.get(PrismaService);
     
-    console.log('🔍 CHECKING SUPERADMIN...');
+    console.log('🔍 Checking for SUPERADMIN (902374422)...');
     const hashedPassword = await bcrypt.hash('Azizov.2009', 10);
-    await prisma.user.upsert({
+    
+    const user = await prisma.user.upsert({
       where: { phone: '902374422' },
       update: {
         password: hashedPassword,
         name: 'MuhammadUmar',
-        role: 'SUPERADMIN',
+        role: Role.SUPERADMIN,
       },
       create: {
         name: 'MuhammadUmar',
         phone: '902374422',
         password: hashedPassword,
-        role: 'SUPERADMIN',
+        role: Role.SUPERADMIN,
       },
     });
-    console.log('✅ MuhammadUmar SUPERADMIN SYNCED.');
+    console.log(`✅ SUPERADMIN SYNCED: ${user.name} (${user.role})`);
   } catch (e) {
     console.error('❌ Failed to auto-seed:', e);
   }
-
-  console.log(`Backend is running on: http://localhost:${port}/api/v1`);
-  console.log(`Swagger documentation: http://localhost:${port}/api/docs`);
 }
 bootstrap();
