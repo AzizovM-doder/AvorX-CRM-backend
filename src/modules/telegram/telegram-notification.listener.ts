@@ -37,19 +37,51 @@ export class TelegramNotificationListener {
   }
 
   @OnEvent(SystemEvents.TRANSACTION_CREATED)
-  async handleTransactionCreated(payload: { storeId: string; totalAmount: any; paymentMethod: string; sellerId: string }) {
+  async handleTransactionCreated(payload: { 
+    storeId: string; 
+    storeName: string; 
+    type: string;
+    totalAmount: string; 
+    paymentMethod: string; 
+    sellerId: string;
+    sellerName: string;
+    customer?: { name: string; remainingDebt: string } | null;
+  }) {
     this.logger.log(`Handling transaction created event for store ${payload.storeId}`);
-    const message = 
-      `💰 <b>Фурӯши нав!</b>\n\n` +
-      `🏢 Мағоза: ${payload.storeId}\n` +
+
+    let title = '💰 <b>Фурӯши нав!</b>';
+    let paymentLabel = payload.paymentMethod;
+
+    const isDebt = payload.type === 'SALE' && payload.paymentMethod === 'DEBT';
+    const isDebtPayment = payload.type === 'DEBT_PAYMENT';
+
+    if (isDebtPayment) {
+      title = '💵 <b>Қарз пардохт шуд!</b>';
+    } else if (payload.type === 'RETURN') {
+      title = '🔄 <b>Бозгашти мол!</b>';
+    } else if (isDebt) {
+      title = '🤝 <b>Қарз дода шуд!</b>';
+      paymentLabel = 'ҚАРЗ';
+    }
+
+    let customerDetails = '';
+    if (payload.customer) {
+      customerDetails = 
+        `👤 <b>Қарздор:</b> ${payload.customer.name}\n` +
+        `📉 <b>Қарзи боқимонда:</b> <b>${payload.customer.remainingDebt} TJS</b>\n`;
+    }
+
+    const message =
+      `${title}\n\n` +
+      `🏢 Мағоза: <b>${payload.storeName}</b>\n` +
       `💵 Маблағ: <b>${payload.totalAmount} TJS</b>\n` +
-      `💳 Намуд: ${payload.paymentMethod}\n` +
-      `👤 Фурӯшанда: ${payload.sellerId}\n` +
-      `📅 Сана: ${new Date().toLocaleString()}`;
-    
+      `💳 Намуд: <b>${paymentLabel}</b>\n` +
+      customerDetails +
+      `👤 Фурӯшанда: <b>${payload.sellerName}</b>\n` +
+      `📅 Сана: ${new Date().toLocaleString('tj-TJ')}`;
+
     await this.telegramService.notifyStoreManagers(payload.storeId, message);
   }
-
 
   @OnEvent(SystemEvents.SUBSCRIPTION_REQUEST_CREATED)
   async handleSubscriptionRequest(payload: { storeName: string; tier: string; userName: string }) {

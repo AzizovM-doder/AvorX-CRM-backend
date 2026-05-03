@@ -35,6 +35,18 @@ export const CreateTransactionSchema = z
   )
   .refine(
     (data) => {
+      if (data.type === 'DEBT_PAYMENT' || data.paymentMethod === 'DEBT') {
+        return !!data.customerId;
+      }
+      return true;
+    },
+    {
+      message: 'Барои амалиёти қарзӣ интихоби мизоҷ ҳатмист',
+      path: ['customerId'],
+    },
+  )
+  .refine(
+    (data) => {
       if (data.type === 'SALE') return !!data.note && data.note.trim().length >= 1;
       return true;
     },

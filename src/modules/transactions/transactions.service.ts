@@ -228,18 +228,36 @@ export class TransactionsService {
         },
       });
 
-      return { transaction, lowStockProducts };
+      // Гирифтани маълумоти пурра дар бораи транзаксия барои огоҳинома
+      const fullTransaction = await tx.transaction.findUnique({
+        where: { id: transaction.id },
+        include: {
+          store: { select: { name: true } },
+          seller: { select: { name: true } },
+          customer: { select: { name: true, totalDebt: true } },
+        },
+      });
+
+      return { transaction: fullTransaction, lowStockProducts };
     });
 
     const { transaction, lowStockProducts } = result;
+    if (!transaction) throw new ConflictException('Transaction not found after creation');
 
     // Emit Transaction Created Event
     this.eventEmitter.emit(SystemEvents.TRANSACTION_CREATED, {
       transactionId: transaction.id,
-      storeId: data.storeId,
-      totalAmount: transaction.totalAmount,
-      paymentMethod: data.paymentMethod,
-      sellerId: data.sellerId,
+      storeId: transaction.storeId,
+      storeName: transaction.store?.name || transaction.storeId,
+      type: transaction.type,
+      totalAmount: transaction.totalAmount.toString(),
+      paymentMethod: transaction.paymentMethod,
+      sellerId: transaction.sellerId,
+      sellerName: transaction.seller?.name || transaction.sellerId,
+      customer: transaction.customer ? {
+        name: transaction.customer.name,
+        remainingDebt: transaction.customer.totalDebt.toString(),
+      } : null,
     });
 
     // Emit Low Stock Events

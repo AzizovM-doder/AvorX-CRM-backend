@@ -36,12 +36,14 @@ export class AnalyticsController {
   })
   getSummary(
     @CurrentUser('storeId') defaultStoreId: string,
+    @CurrentUser('role') role: string,
     @Query('storeId') queryStoreId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
+    const storeId = queryStoreId || (role === Role.SELLER ? defaultStoreId : undefined);
     return this.analyticsService.getSummary(
-      queryStoreId || defaultStoreId,
+      storeId,
       startDate ? new Date(startDate) : undefined,
       endDate ? new Date(endDate) : undefined,
     );
@@ -56,12 +58,14 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Тренди фурӯш дарёфт шуд' })
   getTrends(
     @CurrentUser('storeId') defaultStoreId: string,
+    @CurrentUser('role') role: string,
     @Query('storeId') queryStoreId?: string,
     @Query('period') period: 'day' | 'month' = 'day',
     @Query('limit') limit: number = 30,
   ) {
+    const storeId = queryStoreId || (role === Role.SELLER ? defaultStoreId : undefined);
     return this.analyticsService.getTrends(
-      queryStoreId || defaultStoreId,
+      storeId as string,
       period,
       Number(limit),
     );
@@ -75,11 +79,13 @@ export class AnalyticsController {
   @ApiQuery({ name: 'storeId', required: false, type: String })
   getTopProducts(
     @CurrentUser('storeId') defaultStoreId: string,
+    @CurrentUser('role') role: string,
     @Query('storeId') queryStoreId?: string,
     @Query('limit') limit: number = 10,
   ) {
+    const storeId = queryStoreId || (role === Role.SELLER ? defaultStoreId : undefined);
     return this.analyticsService.getTopProducts(
-      queryStoreId || defaultStoreId,
+      storeId,
       Number(limit),
     );
   }
@@ -90,9 +96,11 @@ export class AnalyticsController {
   @ApiQuery({ name: 'storeId', required: false, type: String })
   getSellerPerformance(
     @CurrentUser('storeId') defaultStoreId: string,
+    @CurrentUser('role') role: string,
     @Query('storeId') queryStoreId?: string,
   ) {
-    return this.analyticsService.getSellerPerformance(queryStoreId || defaultStoreId);
+    const storeId = queryStoreId || (role === Role.SELLER ? defaultStoreId : undefined);
+    return this.analyticsService.getSellerPerformance(storeId);
   }
 
   @Get('managed-stores')

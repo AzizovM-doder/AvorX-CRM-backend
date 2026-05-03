@@ -55,10 +55,12 @@ export class ProductsController {
   findAll(
     @CurrentUser('userId') userId: string,
     @CurrentUser('storeId') userStoreId: string,
+    @CurrentUser('role') role: string,
     @Query() filters: ProductFilterDto,
     @Query('storeId') queryStoreId?: string,
   ) {
-    const storeId = queryStoreId || userStoreId;
+    // Managers and SuperAdmins can see all stores if queryStoreId is not provided
+    const storeId = queryStoreId || (role === Role.SELLER ? userStoreId : undefined);
     return this.productsService.findAll(storeId, filters, userId);
   }
 

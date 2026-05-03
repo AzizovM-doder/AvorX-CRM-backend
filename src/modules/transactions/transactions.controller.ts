@@ -72,10 +72,12 @@ export class TransactionsController {
   @ApiQuery({ name: 'sellerId', required: false, type: String, description: 'ID-и фурӯшанда барои филтр' })
   findAll(
     @CurrentUser('storeId') userStoreId: string,
+    @CurrentUser('role') role: string,
     @Query('sellerId') sellerId?: string,
     @Query('storeId') queryStoreId?: string
   ) {
-    const storeId = queryStoreId || userStoreId;
+    // Managers and SuperAdmins can see all stores if queryStoreId is not provided
+    const storeId = queryStoreId || (role === 'SELLER' ? userStoreId : undefined);
     return this.transactionsService.findAll(storeId, sellerId);
   }
 }
