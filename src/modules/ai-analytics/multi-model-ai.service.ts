@@ -125,32 +125,54 @@ export class MultiModelAIService {
    * Streaming chat version
    */
   async *streamChat(messages: { role: 'user' | 'assistant' | 'system'; content: string }[], options: { model?: string } = {}) {
-    if (this.openRouter) {
-      try {
-        const stream = await this.openRouter.chat.completions.create({
-          model: options.model || 'anthropic/claude-3.5-sonnet',
-          messages: messages as any,
-          stream: true,
-        });
+    const modelsToTry = [
+      options.model,
+      'meta-llama/llama-3.1-405b-instruct',
+      'anthropic/claude-3.5-sonnet',
+      'meta-llama/llama-3.1-70b-instruct',
+      'google/gemini-pro-1.5',
+    ].filter(Boolean) as string[];
 
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content || '';
-          if (content) yield content;
+    // Remove duplicates while preserving order
+    const uniqueModels = [...new Set(modelsToTry)];
+
+    if (this.openRouter) {
+      for (const model of uniqueModels) {
+        // Skip Gemini models for OpenRouter provider logic
+        if (model.includes('gemini')) continue;
+
+        try {
+          const stream = await this.openRouter.chat.completions.create({
+            model: model,
+            messages: messages as any,
+            stream: true,
+          });
+
+          for await (const chunk of stream) {
+            const content = chunk.choices[0]?.delta?.content || '';
+            if (content) yield content;
+          }
+          return; // Success, stop trying other models
+        } catch (error) {
+          this.logger.warn(`OpenRouter model ${model} failed: ${error.message}. Trying next...`);
         }
-        return;
-      } catch (error) {
-        this.logger.error(`OpenRouter Stream Error: ${error.message}`);
       }
     }
 
+    // Ultimate fallback to Gemini 1.5 Pro
     if (this.genAI) {
-      const model = this.genAI.getGenerativeModel({ model: options.model || 'gemini-1.5-flash' });
-      const lastMessage = messages[messages.length - 1].content;
-      const result = await model.generateContentStream(lastMessage);
+      try {
+        const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-pro' });
+        const lastMessage = messages[messages.length - 1].content;
+        const result = await model.generateContentStream(lastMessage);
 
-      for await (const chunk of result.stream) {
-        const chunkText = chunk.text();
-        if (chunkText) yield chunkText;
+        for await (const chunk of result.stream) {
+          const chunkText = chunk.text();
+          if (chunkText) yield chunkText;
+        }
+      } catch (error) {
+        this.logger.error(`Ultimate Gemini Fallback failed: ${error.message}`);
+        yield 'Хатогӣ: Ҳамаи моделҳои AI айни замон дастнорасанд. Лутфан калиди API-ро тафтиш кунед.';
       }
     }
   }
