@@ -16,6 +16,8 @@ model User {
   storeId              String?
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
+  email                String?               @unique
+  googleId             String?               @unique
   telegramChatId       String?               @unique
   telegramToken        String?               @unique
   auditLogs            AuditLog[]

@@ -116,4 +116,17 @@ export class AnalyticsController {
   getManagedStores(@CurrentUser('userId') userId: string) {
     return this.analyticsService.getManagedStoresSummary(userId);
   }
+
+  @Get('dashboard-stats')
+  @Roles(Role.MANAGER, Role.SELLER)
+  @ApiOperation({ summary: 'Омори панели идоракунӣ барои мағозаи интихобшуда' })
+  @ApiQuery({ name: 'storeId', required: true, type: String })
+  getDashboardStats(
+    @CurrentUser('storeId') userStoreId: string,
+    @CurrentUser('role') role: string,
+    @Query('storeId') queryStoreId: string,
+  ) {
+    const storeId = queryStoreId || userStoreId;
+    return this.analyticsService.getDashboardStats(storeId);
+  }
 }

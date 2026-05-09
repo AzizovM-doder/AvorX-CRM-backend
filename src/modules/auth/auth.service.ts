@@ -30,6 +30,10 @@ export class AuthService {
       throw new UnauthorizedException('Телефон ё рамз нодуруст аст');
     }
 
+    return this.generateUserToken(user);
+  }
+
+  async generateUserToken(user: any) {
     const payload = {
       sub: user.id,
       phone: user.phone,
@@ -110,22 +114,7 @@ export class AuthService {
     }
     // SUPERADMIN does not get a specific store. They manage the platform.
 
-    const payload = {
-      sub: user.id,
-      phone: user.phone,
-      role: user.role,
-      storeId: storeId,
-    };
-
-    return {
-      access_token: await this.jwtService.signAsync(payload),
-      user: {
-        id: user.id,
-        name: user.name,
-        role: user.role,
-        storeId: storeId,
-      },
-    };
+    return this.generateUserToken({ ...user, storeId });
   }
 
   async generateTelegramToken(userId: string) {
@@ -135,6 +124,76 @@ export class AuthService {
       data: { telegramToken: token },
     });
     return { token };
+  }
+
+  async validateGoogleUser(profile: any) {
+    const { email, googleId, fullName } = profile;
+
+    // 1. Try to find user by googleId
+    let user = await this.prisma.user.findUnique({
+      where: { googleId },
+    });
+
+    // 2. If not found, try to find by email
+    if (!user && email) {
+      user = await this.prisma.user.findUnique({
+        where: { email },
+      });
+
+      // 3. If found by email, link googleId
+      if (user) {
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { googleId },
+        });
+      }
+    }
+
+    // 4. If still not found, create a new user (Role: MANAGER as default for now)
+    if (!user) {
+      // In a real system, we might want to restrict this or require a phone number.
+      // For now, we create a placeholder manager account.
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          googleId,
+          name: fullName,
+          role: 'MANAGER',
+          phone: `G-${googleId.substring(0, 10)}`, // Placeholder phone
+          password: await bcrypt.hash(Math.random().toString(36), 10), // Random password
+        },
+      });
+
+      // Create a default store for the new manager
+      const store = await this.prisma.store.create({
+        data: {
+          name: `Мағозаи ${fullName}`,
+          managerId: user.id,
+        },
+      });
+
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { storeId: store.id },
+      });
+      
+      // Create a default FREE subscription
+      const startsAt = new Date();
+      const endsAt = new Date();
+      endsAt.setFullYear(startsAt.getFullYear() + 10);
+
+      await this.prisma.subscription.create({
+        data: {
+          userId: user.id,
+          tier: 'FREE',
+          startsAt,
+          endsAt,
+          isActive: true,
+        },
+      });
+    }
+
+    return user;
   }
 
   async getProfile(userId: string) {

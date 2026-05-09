@@ -6,8 +6,11 @@ import {
   HttpStatus,
   Get,
   UseGuards,
+  Req,
+  Res,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { ConfigService } from '@nestjs/config';
 import {
   ApiTags,
   ApiOperation,
@@ -16,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { SkipSubscriptionCheck } from '../subscriptions/decorators/skip-subscription.decorator';
 
@@ -23,7 +27,10 @@ import { SkipSubscriptionCheck } from '../subscriptions/decorators/skip-subscrip
 @SkipSubscriptionCheck()
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private configService: ConfigService,
+  ) {}
 
   @HttpCode(HttpStatus.OK)
   @Post('login')
@@ -55,5 +62,23 @@ export class AuthController {
   @ApiOperation({ summary: 'Таҳияи токен барои Telegram Bot' })
   generateTelegramToken(@CurrentUser('userId') userId: string) {
     return this.authService.generateTelegramToken(userId);
+  }
+
+  @Get('google')
+  @UseGuards(GoogleAuthGuard)
+  @ApiOperation({ summary: 'Воридшавӣ тавассути Google' })
+  googleAuth(@Req() req) {}
+
+  @Get('google/callback')
+  @UseGuards(GoogleAuthGuard)
+  @ApiOperation({ summary: 'Callback барои Google Auth' })
+  async googleAuthRedirect(@Req() req, @Res() res) {
+    const user = await this.authService.validateGoogleUser(req.user);
+    
+    // Generate JWT token for the user
+    const { access_token } = await this.authService.generateUserToken(user);
+    
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    return res.redirect(`${frontendUrl}/auth-callback?token=${access_token}`);
   }
 }
