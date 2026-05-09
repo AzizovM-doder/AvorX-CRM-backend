@@ -148,6 +148,9 @@ export class MultiModelAIService {
             stream: true,
           });
 
+          // Send model info as the first chunk
+          yield `[MODEL:${model.split('/')[1]?.toUpperCase() || model}]`;
+
           for await (const chunk of stream) {
             const content = chunk.choices[0]?.delta?.content || '';
             if (content) yield content;
@@ -163,6 +166,9 @@ export class MultiModelAIService {
     if (this.genAI) {
       try {
         const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-pro' });
+        
+        yield `[MODEL:GEMINI-1.5-PRO]`;
+
         const lastMessage = messages[messages.length - 1].content;
         const result = await model.generateContentStream(lastMessage);
 
