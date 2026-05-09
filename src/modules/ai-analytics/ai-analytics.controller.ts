@@ -7,8 +7,12 @@ import {
   Post,
   Body,
   Request,
+  Sse,
+  MessageEvent,
 } from '@nestjs/common';
 import { AIAnalyticsService } from './ai-analytics.service';
+import { Observable, from } from 'rxjs';
+import { map } from 'rxjs/operators';
 import {
   ApiTags,
   ApiOperation,
@@ -98,5 +102,30 @@ export class AIAnalyticsController {
   @Post('system-chat')
   async systemChat(@Body('message') message: string) {
     return this.aiService.superAdminChat(message);
+  }
+
+  @ApiOperation({ summary: 'Semantic search for products' })
+  @Post('semantic-search')
+  async semanticSearch(@Body('storeId') storeId: string, @Body('query') query: string) {
+    return this.aiService.semanticSearch(storeId, query);
+  }
+
+  @ApiOperation({ summary: 'Global AI chat for managers' })
+  @Post('global-chat')
+  async globalChat(@Body('message') message: string, @Request() req: any) {
+    return this.aiService.globalManagerChat(req.user.userId, message);
+  }
+
+  @Sse('stream')
+  @ApiOperation({ summary: 'Streaming AI chat' })
+  streamChat(
+    @Query('storeId') storeId: string,
+    @Query('message') message: string,
+    @Query('model') model: string,
+    @Request() req: any
+  ): Observable<MessageEvent> {
+    return from(this.aiService.streamChat(storeId, message, req.user?.role, model)).pipe(
+      map((chunk) => ({ data: chunk } as MessageEvent))
+    );
   }
 }

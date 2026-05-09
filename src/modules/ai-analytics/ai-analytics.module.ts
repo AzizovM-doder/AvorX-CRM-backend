@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AIAnalyticsService } from './ai-analytics.service';
+import { MultiModelAIService } from './multi-model-ai.service';
 import { AIAnalyticsController } from './ai-analytics.controller';
 import { BullModule } from '@nestjs/bullmq';
 
@@ -12,7 +13,7 @@ import { BullModule } from '@nestjs/bullmq';
     */
   ],
   controllers: [AIAnalyticsController],
-  providers: [AIAnalyticsService],
-  exports: [AIAnalyticsService],
+  providers: [AIAnalyticsService, MultiModelAIService],
+  exports: [AIAnalyticsService, MultiModelAIService],
 })
 export class AIAnalyticsModule {}

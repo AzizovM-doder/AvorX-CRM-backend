@@ -111,4 +111,33 @@ export class TelegramNotificationListener {
     
     await this.telegramService.notifyStoreManagers(payload.storeId, message);
   }
+
+  @OnEvent(SystemEvents.SUBSCRIPTION_STATUS_CHANGED)
+  async handleSubscriptionStatusChanged(payload: { userId: string; status: 'APPROVED' | 'REJECTED'; tier?: string; reason?: string }) {
+    this.logger.log(`Handling subscription status changed for user ${payload.userId}`);
+    
+    // Find the user's telegramChatId
+    const user = await (this.telegramService as any).prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { telegramChatId: true, name: true },
+    });
+
+    if (!user?.telegramChatId) return;
+
+    let message = '';
+    if (payload.status === 'APPROVED') {
+      message = 
+        `✅ <b>Обунаи шумо тасдиқ шуд!</b>\n\n` +
+        `Муҳтарам <b>${user.name}</b>, дархости шумо барои гузаштан ба тарифи <b>${payload.tier}</b> қабул гардид.\n\n` +
+        `🚀 Акнун шумо ба ҳамаи имтиёзҳои ин тариф дастрасӣ доред. Ташаккур барои истифодаи AvorX!`;
+    } else {
+      message = 
+        `❌ <b>Обуна рад карда шуд.</b>\n\n` +
+        `Дархости шумо барои гузаштан ба тарифи нав рад карда шуд.\n` +
+        (payload.reason ? `Сабаб: <i>${payload.reason}</i>\n\n` : '\n') +
+        `Лутфан барои маълумоти бештар бо дастгирии техникӣ тамос гиред.`;
+    }
+
+    await this.telegramService.sendMessage(user.telegramChatId, message);
+  }
 }

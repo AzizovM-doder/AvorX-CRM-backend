@@ -5,6 +5,7 @@ import { TelegramService } from './telegram.service';
 import { TelegramUpdate } from './telegram.update';
 import { TelegramJobsService } from './telegram-jobs.service';
 import { TelegramNotificationListener } from './telegram-notification.listener';
+import { AIAnalyticsModule } from '../ai-analytics/ai-analytics.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { TelegramNotificationListener } from './telegram-notification.listener';
       }),
       inject: [ConfigService],
     }),
+    AIAnalyticsModule,
   ],
   providers: [
     TelegramService, 

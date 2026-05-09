@@ -2,23 +2,18 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import * as ss from 'simple-statistics';
 import { TransactionType } from '@prisma/client';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ConfigService } from '@nestjs/config';
+import { MultiModelAIService, AIProvider } from './multi-model-ai.service';
 
 @Injectable()
 export class AIAnalyticsService {
   private readonly logger = new Logger(AIAnalyticsService.name);
-  private genAI: GoogleGenerativeAI;
 
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
-  ) {
-    const apiKey = this.configService.get<string>('GOOGLE_AI_API_KEY');
-    if (apiKey) {
-      this.genAI = new GoogleGenerativeAI(apiKey);
-    }
-  }
+    private multiAI: MultiModelAIService,
+  ) {}
 
   /**
    * Predicts future sales for a product based on historical data.
@@ -99,6 +94,8 @@ export class AIAnalyticsService {
     const products = await this.prisma.product.findMany({
       where: { storeId, deletedAt: null },
       include: { supplier: { select: { name: true } } },
+      // NO LIMIT: We can fetch many more products now
+      take: 100, 
     });
 
     const insights: any[] = [];
@@ -224,20 +221,7 @@ export class AIAnalyticsService {
     });
     const givenDebt = Number(debtAggregate._sum.totalAmount || 0);
 
-    if (!this.genAI) {
-      return {
-        summary:
-          'Хулосаи AI дастрас нест (калиди API мавҷуд нест). Фурӯши шумо имрӯз ' +
-          count +
-          ' адад мебошад.',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
-      const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
-      });
       const prompt = `Амнчун як мушовири касбии тиҷоратӣ баромад кунед. 
       Нишондиҳандаҳои молиявии зеринро барои мағоза таҳлил кунед:
       - Даромади умумӣ (Revenue): ${revenue} сомонӣ
@@ -248,12 +232,13 @@ export class AIAnalyticsService {
       
       Хулосаи касбӣ ва тавсияҳои муфидро барои менеҷери мағоза дар 2-3 ҷумла бо забони тоҷикӣ пешниҳод кунед. Фақат хулосаро бе истифодаи markdown (бе ситорачаҳо ва ғайра) нависед.`;
 
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const text = await this.multiAI.generateContent(prompt, { 
+        provider: AIProvider.GOOGLE, 
+        model: 'gemini-1.5-pro' 
+      });
 
       return {
-        summary: text.trim(),
+        summary: text,
         generatedAt: new Date(),
       };
     } catch (error) {
@@ -274,13 +259,6 @@ export class AIAnalyticsService {
    * AI Chat with context-aware store data.
    */
   async chat(storeId: string, userMessage: string, userRole?: string) {
-    if (!this.genAI) {
-      return {
-        message: 'AI Chat is currently unavailable (API key missing).',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
       // 1. Gather context data
       const [summary, topProducts, lowStock] = await Promise.all([
@@ -318,72 +296,30 @@ export class AIAnalyticsService {
         sold: tp._sum.quantity,
       }));
 
-      // 3. Prepare the context prompt
+      // 3. Prepare the context prompt (expanded data)
       const context = `
       Context for Store ${storeId}:
       - Total Sales Revenue: ${Number(summary._sum.totalAmount || 0)} TJS
       - Total Transactions: ${summary._count.id}
       - Top Products: ${topProductsWithNames.map((p) => `${p.name} (${p.sold} units)`).join(', ')}
       - Low Stock Items: ${lowStock.map((p) => `${p.name} (${p.quantity} left)`).join(', ')}
+      - Detailed Inventory Summary: ${productNames.map(p => p.name).join(', ')}
       `;
 
-      // Fallback logic for models based on the available list for this API Key
-      const modelNames = [
-        'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-pro-latest',
-      ];
-      let lastError = null;
+      const personality =
+        userRole === 'SUPERADMIN'
+          ? 'You are AvorX AI, the Senior Strategic Assistant for the SuperAdmin of the industrial enterprise. You have full visibility and provide high-level business consultation.'
+          : 'You are AvorX AI, a professional business assistant for industrial retail store management.';
 
-      for (const modelName of modelNames) {
-        try {
-          // Some environments require 'models/' prefix, some don't.
-          // The SDK usually handles it, but let's be safe.
-          const personality =
-            userRole === 'SUPERADMIN'
-              ? 'You are AvorX AI, the Senior Strategic Assistant for the SuperAdmin of the industrial enterprise. You have full visibility and provide high-level business consultation.'
-              : 'You are AvorX AI, a professional business assistant for industrial retail store management.';
+      const message = await this.multiAI.chat([
+        { role: 'system', content: `${personality} Answer in the same language as the question (Tajik or Russian preferred). ${context}` },
+        { role: 'user', content: userMessage }
+      ], { model: 'anthropic/claude-3.5-sonnet' });
 
-          const model = this.genAI.getGenerativeModel({ model: modelName });
-          const chat = model.startChat({
-            history: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: `${personality} I will provide you with store data, and you will answer my questions based on it. Answer in the same language as the question (Tajik or Russian preferred). ${context}`,
-                  },
-                ],
-              },
-              {
-                role: 'model',
-                parts: [
-                  {
-                    text:
-                      userRole === 'SUPERADMIN'
-                        ? 'Приветствую, Админ. Я готов к стратегическому анализу предприятия AvorX. Какие показатели мы изучим?'
-                        : 'Понял. Я готов анализировать данные магазина AvorX и отвечать на ваши вопросы. Чем я могу помочь?',
-                  },
-                ],
-              },
-            ],
-          });
-
-          const result = await chat.sendMessage(userMessage);
-          const response = await result.response;
-
-          return {
-            message: response.text().trim(),
-            generatedAt: new Date(),
-          };
-        } catch (err) {
-          this.logger.warn(`Model ${modelName} failed: ${err.message}`);
-          lastError = err;
-          continue;
-        }
-      }
-
-      throw lastError || new Error('Ҳамаи моделҳои AI ноком шуданд.');
+      return {
+        message,
+        generatedAt: new Date(),
+      };
     } catch (error) {
       this.logger.error('Gemini Chat Error:', error);
       return {
@@ -465,13 +401,6 @@ export class AIAnalyticsService {
    * AI Chat for SuperAdmin with full system-wide context.
    */
   async superAdminChat(userMessage: string) {
-    if (!this.genAI) {
-      return {
-        message: 'AI Chat is currently unavailable (API key missing).',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
       const overview = await this.getSystemOverview();
 
@@ -484,83 +413,22 @@ export class AIAnalyticsService {
       - Most Active Users: ${overview.topUsers.map((u) => `${u.name} [${u.role}] (${u.transactions} transactions)`).join(', ')}
       `;
 
-      const modelNames = [
-        'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-pro-latest',
-      ];
-      let lastError: any = null;
-
-      for (const modelName of modelNames) {
-        try {
-          const model = this.genAI.getGenerativeModel({ model: modelName });
-          const chat = model.startChat({
-            history: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: `You are AvorX Enterprise AI, the Senior Strategic Assistant for the SuperAdmin of the AvorX CRM platform. You have full visibility into all stores and managers. Answer questions about system performance, manager activity, top accounts, and business intelligence. Answer in Tajik or Russian as preferred. Here is the current system data: ${context}`,
-                  },
-                ],
-              },
-              {
-                role: 'model',
-                parts: [
-                  {
-                    text: 'Приветствую, Главный Администратор. Я готов предоставить полный стратегический анализ по всем магазинам и менеджерам системы AvorX. Какие показатели вас интересуют?',
-                  },
-                ],
-              },
-            ],
-          });
-
-          const result = await chat.sendMessage(userMessage);
-          const response = result.response;
-          const text = response.text();
-
-          if (!text) {
-            throw new Error('AI баргардонидани ҷавоби холӣ.');
-          }
-
-          return {
-            message: text.trim(),
-            generatedAt: new Date(),
-          };
-        } catch (err) {
-          const errorMessage = err instanceof Error ? err.message : String(err);
-          this.logger.warn(
-            `SuperAdmin model ${modelName} failed: ${errorMessage}`,
-          );
-          lastError = err;
-          continue;
-        }
-      }
-
-      throw (
-        lastError ||
-        new Error(
-          'Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.',
-        )
-      );
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Хатои номаълум';
-      this.logger.error('SuperAdmin Chat Error:', errorMessage);
-
-      // Check if it's a safety block
-      if (errorMessage.includes('SAFETY') || errorMessage.includes('blocked')) {
-        return {
-          message:
-            'Бубахшед, ин савол аз ҷониби филтрҳои бехатарии AI маҳкам карда шуд. Лутфан саволи дигар диҳед.',
-          generatedAt: new Date(),
-        };
-      }
+      const response = await this.multiAI.chat([
+        { 
+          role: 'system', 
+          content: `You are AvorX Enterprise AI, the Senior Strategic Assistant for the SuperAdmin of the AvorX CRM platform. You have full visibility into all stores and managers. Answer questions about system performance, manager activity, top accounts, and business intelligence. Answer in Tajik or Russian as preferred. Here is the current system data: ${context}` 
+        },
+        { role: 'user', content: userMessage }
+      ], { model: 'meta-llama/llama-3.1-405b-instruct' });
 
       return {
-        message:
-          'Хатогӣ дар вақти коркард: ' +
-          (errorMessage || 'Лутфан дубора кӯшиш кунед.'),
+        message: response,
+        generatedAt: new Date(),
+      };
+    } catch (error) {
+      this.logger.error('SuperAdmin Chat Error:', error);
+      return {
+        message: 'Хатогӣ дар вақти коркарди саволи шумо: ' + (error.message || 'Лутфан дубора кӯшиш кунед.'),
         generatedAt: new Date(),
       };
     }
@@ -570,25 +438,127 @@ export class AIAnalyticsService {
    * Generates a professional product description using AI.
    */
   async generateProductDescription(name: string) {
-    if (!this.genAI) {
-      return { description: '' };
-    }
-
     try {
-      const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
-      });
       const prompt = `Маҳсулот: "${name}". 
       Барои ин маҳсулот тавсифи кӯтоҳ ва касбӣ ба забони тоҷикӣ нависед (ҳадди аксар 2-3 ҷумла). 
       Тавсиф бояд барои мағозаи саноатӣ мувофиқ бошад. 
       Танҳо матни тавсифро баргардонед, бе ягон нишони иловагӣ.`;
 
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      return { description: response.text().trim() };
+      const description = await this.multiAI.generateContent(prompt, { model: 'gemini-1.5-flash' });
+      return { description };
     } catch (error) {
       this.logger.error('AI Description Error:', error);
       return { description: '' };
+    }
+  }
+
+  /**
+   * AI Semantic Search: Finds products based on natural language intent.
+   */
+  async semanticSearch(storeId: string, query: string) {
+    const products = await this.prisma.product.findMany({
+      where: { storeId, deletedAt: null },
+      select: { id: true, name: true, description: true, costPrice: true, maxPrice: true, quantity: true },
+    });
+
+    const context = `
+    Products in Inventory:
+    ${products.map(p => `ID: ${p.id}, Name: ${p.name}, Desc: ${p.description || 'N/A'}, Price: ${p.maxPrice} TJS, Qty: ${p.quantity}`).join('\n')}
+    `;
+
+    const prompt = `
+    Given the user's search query: "${query}"
+    And the current inventory:
+    ${context}
+
+    Find the most relevant products that match the user's intent. 
+    Return the result as a JSON array of product IDs ONLY. Example: ["id1", "id2"].
+    If nothing matches, return []. 
+    Do not include any explanation or markdown tags.
+    `;
+
+    const result = await this.multiAI.generateContent(prompt, { model: 'gemini-1.5-flash' });
+    
+    try {
+      const ids = JSON.parse(result.replace(/```json|```/g, '').trim());
+      return this.prisma.product.findMany({
+        where: { id: { in: ids } },
+        include: { store: { select: { name: true } } }
+      });
+    } catch (e) {
+      this.logger.error('Failed to parse semantic search result:', result);
+      return [];
+    }
+  }
+
+  /**
+   * AI Chat for Managers with multi-store context.
+   */
+  async globalManagerChat(managerId: string, message: string) {
+    const stores = await this.prisma.store.findMany({
+      where: { managerId, deletedAt: null },
+      include: {
+        _count: { select: { transactions: true, products: true } }
+      }
+    });
+
+    const storeStats = await Promise.all(stores.map(async store => {
+      const revenue = await this.prisma.transaction.aggregate({
+        where: { storeId: store.id, type: TransactionType.SALE },
+        _sum: { totalAmount: true }
+      });
+      return {
+        name: store.name,
+        revenue: Number(revenue._sum.totalAmount || 0),
+        products: store._count.products,
+        sales: store._count.transactions
+      };
+    }));
+
+    const context = `
+    You are the Senior Business Consultant for a Manager who owns multiple stores:
+    ${storeStats.map(s => `- Store "${s.name}": ${s.revenue} TJS revenue, ${s.sales} sales, ${s.products} products`).join('\n')}
+    `;
+
+    const aiResponse = await this.multiAI.chat([
+      { role: 'system', content: `You have access to all stores owned by the manager. ${context} Answer in Tajik or Russian.` },
+      { role: 'user', content: message }
+    ], { model: 'meta-llama/llama-3.1-405b-instruct' });
+
+    return { message: aiResponse, generatedAt: new Date() };
+  }
+
+  /**
+   * Streaming chat version for UI
+   */
+  async *streamChat(storeId: string, userMessage: string, userRole?: string, model?: string) {
+    const personality =
+      userRole === 'SUPERADMIN'
+        ? 'You are AvorX AI, the Senior Strategic Assistant for the SuperAdmin of the industrial enterprise.'
+        : 'You are AvorX AI, a professional business assistant for industrial retail store management.';
+
+    // Gather minimal context for streaming speed
+    const [summary, lowStock] = await Promise.all([
+      this.prisma.transaction.aggregate({
+        where: { storeId, type: TransactionType.SALE },
+        _sum: { totalAmount: true },
+      }),
+      this.prisma.product.findMany({
+        where: { storeId, quantity: { lte: 10 }, deletedAt: null },
+        select: { name: true, quantity: true },
+        take: 3,
+      }),
+    ]);
+
+    const context = `Revenue: ${Number(summary._sum.totalAmount || 0)} TJS. Low stock: ${lowStock.map(p => p.name).join(', ')}.`;
+
+    const stream = this.multiAI.streamChat([
+      { role: 'system', content: `${personality} Context: ${context}` },
+      { role: 'user', content: userMessage }
+    ], { model: model || 'meta-llama/llama-3.1-405b-instruct' });
+
+    for await (const chunk of stream) {
+      yield chunk;
     }
   }
 }

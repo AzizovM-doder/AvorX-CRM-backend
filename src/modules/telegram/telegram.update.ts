@@ -2,12 +2,17 @@ import { Update, Start, Help, On, Ctx } from 'nestjs-telegraf';
 import { Context } from 'telegraf';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { Logger } from '@nestjs/common';
+import { AIAnalyticsService } from '../ai-analytics/ai-analytics.service';
+import axios from 'axios';
 
 @Update()
 export class TelegramUpdate {
   private readonly logger = new Logger(TelegramUpdate.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly aiService: AIAnalyticsService,
+  ) {}
 
   @Start()
   async onStart(@Ctx() ctx: Context) {
@@ -65,6 +70,72 @@ export class TelegramUpdate {
 
   @On('text')
   async onMessage(@Ctx() ctx: Context) {
-    // Basic echo or ignore for now
+    const text = (ctx.message as any).text;
+    if (text.startsWith('/')) return; // Ignore other commands
+
+    const user = await this.prisma.user.findFirst({
+      where: { telegramChatId: ctx.chat!.id.toString() },
+    });
+
+    if (!user) {
+      await ctx.reply('⚠️ Лутфан аввал ҳисоби худро пайваст кунед бо истифода аз /start.');
+      return;
+    }
+
+    await ctx.sendChatAction('typing');
+    
+    // For Managers, use global chat
+    if (user.role === 'MANAGER' || user.role === 'SUPERADMIN') {
+      const response = await this.aiService.globalManagerChat(user.id, text);
+      await ctx.reply(response.message, { parse_mode: 'HTML' });
+    } else {
+      // For Sellers, use store-specific chat if assigned
+      if (user.storeId) {
+        const response = await this.aiService.chat(user.storeId, text, user.role);
+        await ctx.reply(response.message, { parse_mode: 'HTML' });
+      } else {
+        await ctx.reply('Маълумот дастрас нест.');
+      }
+    }
+  }
+
+  @On('voice')
+  async onVoice(@Ctx() ctx: Context) {
+    const voice = (ctx.message as any).voice;
+    
+    const user = await this.prisma.user.findFirst({
+      where: { telegramChatId: ctx.chat!.id.toString() },
+    });
+
+    if (!user) {
+      await ctx.reply('⚠️ Лутфан аввал ҳисоби худро пайваст кунед.');
+      return;
+    }
+
+    try {
+      await ctx.sendChatAction('typing');
+      
+      const fileId = voice.file_id;
+      const link = await ctx.telegram.getFileLink(fileId);
+      
+      // Download the file
+      const response = await axios.get(link.toString(), { responseType: 'arraybuffer' });
+      const buffer = Buffer.from(response.data);
+
+      const prompt = `You are the AvorX Business Assistant. The user sent a voice message. 
+      Transcribe it and fulfill the request based on their data. 
+      Answer in Tajik or Russian. User Role: ${user.role}. User Name: ${user.name}.`;
+
+      const aiResponse = await (this.aiService as any).multiAI.generateFromAudio(
+        buffer, 
+        'audio/ogg', 
+        prompt
+      );
+
+      await ctx.reply(`🎙️ <b>Таҳлили овозӣ:</b>\n\n${aiResponse}`, { parse_mode: 'HTML' });
+    } catch (error) {
+      this.logger.error(`Voice processing error: ${error.message}`);
+      await ctx.reply('❌ Бубахшед, дар вақти коркарди паёми овозии шумо хатогӣ рӯй дод.');
+    }
   }
 }

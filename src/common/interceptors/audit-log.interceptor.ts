@@ -9,12 +9,15 @@ import { tap } from 'rxjs/operators';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { ClsService } from 'nestjs-cls';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { SystemEvents } from '../events/system-events.enum';
 
 @Injectable()
 export class AuditLogInterceptor implements NestInterceptor {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cls: ClsService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
@@ -49,6 +52,22 @@ export class AuditLogInterceptor implements NestInterceptor {
               after: data,
             },
           });
+
+          // Alert on sensitive actions (e.g., price updates or store configuration)
+          const isSensitive = 
+            (method === 'PATCH' && url.includes('/products/')) || 
+            (method === 'DELETE' && url.includes('/products/')) ||
+            url.includes('/settings') || 
+            url.includes('/permissions');
+
+          if (isSensitive) {
+            this.eventEmitter.emit(SystemEvents.AUDIT_SENSITIVE_ACTION, {
+              storeId,
+              action: `${method} ${url}`,
+              userName: user.name || user.id,
+              details: `Entity: ${this.extractEntity(url)}, ID: ${body?.id || data?.id || 'N/A'}`,
+            });
+          }
         } catch (error) {
           console.error('Failed to log audit:', error);
         }

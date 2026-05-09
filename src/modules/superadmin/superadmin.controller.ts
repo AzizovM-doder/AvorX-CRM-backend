@@ -21,6 +21,9 @@ import { ChangeSubscriptionTierDto } from './dto/subscription-management.dto';
 import { RejectRequestDto } from '../subscriptions/dto/reject-request.dto';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { SystemEvents } from '../../common/events/system-events.enum';
+
 @Controller('superadmin')
 @ApiTags('Администратори Платформа')
 @ApiBearerAuth()
@@ -30,6 +33,7 @@ export class SuperAdminController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly subscriptionsService: SubscriptionsService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   @Get('stats')
@@ -297,6 +301,13 @@ export class SuperAdminController {
       30,
     );
 
+    // Notify user via Telegram
+    this.eventEmitter.emit(SystemEvents.SUBSCRIPTION_STATUS_CHANGED, {
+      userId: request.userId,
+      status: 'APPROVED',
+      tier: request.requestedTier,
+    });
+
     return sub;
   }
 
@@ -313,13 +324,22 @@ export class SuperAdminController {
     if (request.status !== 'PENDING')
       throw new BadRequestException('Request already processed');
 
-    return this.prisma.subscriptionRequest.update({
+    const rejectedRequest = await this.prisma.subscriptionRequest.update({
       where: { id },
       data: {
         status: 'REJECTED',
         rejectionReason: body.rejectionReason || null,
       },
     });
+
+    // Notify user via Telegram
+    this.eventEmitter.emit(SystemEvents.SUBSCRIPTION_STATUS_CHANGED, {
+      userId: rejectedRequest.userId,
+      status: 'REJECTED',
+      reason: body.rejectionReason,
+    });
+
+    return rejectedRequest;
   }
 
   @Get('subscriptions')
