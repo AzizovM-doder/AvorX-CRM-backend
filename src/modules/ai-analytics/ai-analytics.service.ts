@@ -4,20 +4,65 @@ import * as ss from 'simple-statistics';
 import { TransactionType } from '@prisma/client';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ConfigService } from '@nestjs/config';
+import Groq from 'groq-sdk';
 
 @Injectable()
 export class AIAnalyticsService {
   private readonly logger = new Logger(AIAnalyticsService.name);
   private genAI: GoogleGenerativeAI;
+  private groq: Groq;
 
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
   ) {
-    const apiKey = this.configService.get<string>('GOOGLE_AI_API_KEY');
-    if (apiKey) {
-      this.genAI = new GoogleGenerativeAI(apiKey);
+    const geminiKey = this.configService.get<string>('GOOGLE_AI_API_KEY');
+    if (geminiKey) {
+      this.genAI = new GoogleGenerativeAI(geminiKey);
     }
+
+    const groqKey = this.configService.get<string>('GROQ_API_KEY');
+    if (groqKey) {
+      this.groq = new Groq({ apiKey: groqKey });
+    }
+  }
+
+  /**
+   * Unified AI caller with Groq as primary and Gemini as fallback.
+   */
+  private async callAI(prompt: string, personality: string = 'You are a business assistant.') {
+    // 1. Try Groq (Primary)
+    if (this.groq) {
+      try {
+        const chatCompletion = await this.groq.chat.completions.create({
+          messages: [
+            { role: 'system', content: personality },
+            { role: 'user', content: prompt },
+          ],
+          model: 'llama-3.3-70b-versatile', // High performance model
+          temperature: 0.7,
+        });
+
+        const text = chatCompletion.choices[0]?.message?.content;
+        if (text) return text.trim();
+      } catch (error) {
+        this.logger.warn(`Groq AI failed, falling back to Gemini: ${error.message}`);
+      }
+    }
+
+    // 2. Try Gemini (Fallback)
+    if (this.genAI) {
+      try {
+        const model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const result = await model.generateContent(`${personality}\n\n${prompt}`);
+        const response = await result.response;
+        return response.text().trim();
+      } catch (error) {
+        this.logger.error(`Gemini AI also failed: ${error.message}`);
+      }
+    }
+
+    throw new Error('AI services are unavailable.');
   }
 
   /**
@@ -224,22 +269,9 @@ export class AIAnalyticsService {
     });
     const givenDebt = Number(debtAggregate._sum.totalAmount || 0);
 
-    if (!this.genAI) {
-      return {
-        summary:
-          'Хулосаи AI дастрас нест (калиди API мавҷуд нест). Фурӯши шумо имрӯз ' +
-          count +
-          ' адад мебошад.',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
-      const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
-      });
-      const prompt = `Амнчун як мушовири касбии тиҷоратӣ баромад кунед. 
-      Нишондиҳандаҳои молиявии зеринро барои мағоза таҳлил кунед:
+      const personality = `Амнчун як мушовири касбии тиҷоратӣ баромад кунед.`;
+      const prompt = `Нишондиҳандаҳои молиявии зеринро барои мағоза таҳлил кунед:
       - Даромади умумӣ (Revenue): ${revenue} сомонӣ
       - Миқдори фурӯшҳо: ${count}
       - Фоидаи соф (Clean Earned): ${cleanEarned} сомонӣ
@@ -248,23 +280,21 @@ export class AIAnalyticsService {
       
       Хулосаи касбӣ ва тавсияҳои муфидро барои менеҷери мағоза дар 2-3 ҷумла бо забони тоҷикӣ пешниҳод кунед. Фақат хулосаро бе истифодаи markdown (бе ситорачаҳо ва ғайра) нависед.`;
 
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      const text = response.text();
+      const text = await this.callAI(prompt, personality);
 
       return {
-        summary: text.trim(),
+        summary: text,
         generatedAt: new Date(),
       };
     } catch (error) {
-      this.logger.error('Gemini AI Error:', error);
+      this.logger.error('AI Summary Error:', error);
       return {
         summary:
           'Фурӯши шумо ' +
           count +
           ' бо даромади умумии ' +
           revenue +
-          ' сомонӣ мебошад. Хулосаи AI ноком шуд.',
+          ' сомонӣ мебошад.',
         generatedAt: new Date(),
       };
     }
@@ -274,13 +304,6 @@ export class AIAnalyticsService {
    * AI Chat with context-aware store data.
    */
   async chat(storeId: string, userMessage: string, userRole?: string) {
-    if (!this.genAI) {
-      return {
-        message: 'AI Chat is currently unavailable (API key missing).',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
       // 1. Gather context data
       const [summary, topProducts, lowStock] = await Promise.all([
@@ -327,70 +350,22 @@ export class AIAnalyticsService {
       - Low Stock Items: ${lowStock.map((p) => `${p.name} (${p.quantity} left)`).join(', ')}
       `;
 
-      // Fallback logic for models based on the available list for this API Key
-      const modelNames = [
-        'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-pro-latest',
-      ];
-      let lastError = null;
+      const personality = userRole === 'SUPERADMIN'
+        ? 'You are AvorX AI, the Senior Strategic Assistant for the SuperAdmin of the industrial enterprise. You have full visibility and provide high-level business consultation.'
+        : 'You are AvorX AI, a professional business assistant for industrial retail store management.';
 
-      for (const modelName of modelNames) {
-        try {
-          // Some environments require 'models/' prefix, some don't.
-          // The SDK usually handles it, but let's be safe.
-          const personality =
-            userRole === 'SUPERADMIN'
-              ? 'You are AvorX AI, the Senior Strategic Assistant for the SuperAdmin of the industrial enterprise. You have full visibility and provide high-level business consultation.'
-              : 'You are AvorX AI, a professional business assistant for industrial retail store management.';
+      const prompt = `${personality} I will provide you with store data, and you will answer my questions based on it. Answer in the same language as the question (Tajik or Russian preferred). \n\n ${context} \n\n User Question: ${userMessage}`;
 
-          const model = this.genAI.getGenerativeModel({ model: modelName });
-          const chat = model.startChat({
-            history: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: `${personality} I will provide you with store data, and you will answer my questions based on it. Answer in the same language as the question (Tajik or Russian preferred). ${context}`,
-                  },
-                ],
-              },
-              {
-                role: 'model',
-                parts: [
-                  {
-                    text:
-                      userRole === 'SUPERADMIN'
-                        ? 'Приветствую, Админ. Я готов к стратегическому анализу предприятия AvorX. Какие показатели мы изучим?'
-                        : 'Понял. Я готов анализировать данные магазина AvorX и отвечать на ваши вопросы. Чем я могу помочь?',
-                  },
-                ],
-              },
-            ],
-          });
+      const text = await this.callAI(prompt, personality);
 
-          const result = await chat.sendMessage(userMessage);
-          const response = await result.response;
-
-          return {
-            message: response.text().trim(),
-            generatedAt: new Date(),
-          };
-        } catch (err) {
-          this.logger.warn(`Model ${modelName} failed: ${err.message}`);
-          lastError = err;
-          continue;
-        }
-      }
-
-      throw lastError || new Error('Ҳамаи моделҳои AI ноком шуданд.');
-    } catch (error) {
-      this.logger.error('Gemini Chat Error:', error);
       return {
-        message:
-          'Хатогӣ: ' +
-          (error.message ||
-            'Дар вақти коркарди саволи шумо бо AI хатогӣ рӯй дод.'),
+        message: text,
+        generatedAt: new Date(),
+      };
+    } catch (error) {
+      this.logger.error('AI Chat Error:', error);
+      return {
+        message: 'Хатогӣ дар вақти коркарди саволи шумо бо AI хатогӣ рӯй дод.',
         generatedAt: new Date(),
       };
     }
@@ -465,13 +440,6 @@ export class AIAnalyticsService {
    * AI Chat for SuperAdmin with full system-wide context.
    */
   async superAdminChat(userMessage: string) {
-    if (!this.genAI) {
-      return {
-        message: 'AI Chat is currently unavailable (API key missing).',
-        generatedAt: new Date(),
-      };
-    }
-
     try {
       const overview = await this.getSystemOverview();
 
@@ -484,83 +452,18 @@ export class AIAnalyticsService {
       - Most Active Users: ${overview.topUsers.map((u) => `${u.name} [${u.role}] (${u.transactions} transactions)`).join(', ')}
       `;
 
-      const modelNames = [
-        'gemini-2.0-flash',
-        'gemini-flash-latest',
-        'gemini-pro-latest',
-      ];
-      let lastError: any = null;
+      const personality = `You are AvorX Enterprise AI, the Senior Strategic Assistant for the SuperAdmin of the AvorX CRM platform. You have full visibility into all stores and managers. Answer questions about system performance, manager activity, top accounts, and business intelligence. Answer in Tajik or Russian as preferred.`;
 
-      for (const modelName of modelNames) {
-        try {
-          const model = this.genAI.getGenerativeModel({ model: modelName });
-          const chat = model.startChat({
-            history: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: `You are AvorX Enterprise AI, the Senior Strategic Assistant for the SuperAdmin of the AvorX CRM platform. You have full visibility into all stores and managers. Answer questions about system performance, manager activity, top accounts, and business intelligence. Answer in Tajik or Russian as preferred. Here is the current system data: ${context}`,
-                  },
-                ],
-              },
-              {
-                role: 'model',
-                parts: [
-                  {
-                    text: 'Приветствую, Главный Администратор. Я готов предоставить полный стратегический анализ по всем магазинам и менеджерам системы AvorX. Какие показатели вас интересуют?',
-                  },
-                ],
-              },
-            ],
-          });
-
-          const result = await chat.sendMessage(userMessage);
-          const response = result.response;
-          const text = response.text();
-
-          if (!text) {
-            throw new Error('AI баргардонидани ҷавоби холӣ.');
-          }
-
-          return {
-            message: text.trim(),
-            generatedAt: new Date(),
-          };
-        } catch (err) {
-          const errorMessage = err instanceof Error ? err.message : String(err);
-          this.logger.warn(
-            `SuperAdmin model ${modelName} failed: ${errorMessage}`,
-          );
-          lastError = err;
-          continue;
-        }
-      }
-
-      throw (
-        lastError ||
-        new Error(
-          'Ҳамаи моделҳои AI ноком шуданд. Лутфан калиди API-ро санҷед.',
-        )
-      );
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Хатои номаълум';
-      this.logger.error('SuperAdmin Chat Error:', errorMessage);
-
-      // Check if it's a safety block
-      if (errorMessage.includes('SAFETY') || errorMessage.includes('blocked')) {
-        return {
-          message:
-            'Бубахшед, ин савол аз ҷониби филтрҳои бехатарии AI маҳкам карда шуд. Лутфан саволи дигар диҳед.',
-          generatedAt: new Date(),
-        };
-      }
+      const text = await this.callAI(`${personality} \n\n Context: ${context} \n\n User Question: ${userMessage}`, personality);
 
       return {
-        message:
-          'Хатогӣ дар вақти коркард: ' +
-          (errorMessage || 'Лутфан дубора кӯшиш кунед.'),
+        message: text,
+        generatedAt: new Date(),
+      };
+    } catch (error) {
+      this.logger.error('SuperAdmin Chat Error:', error);
+      return {
+        message: 'Хатогӣ дар вақти коркарди саволи шумо бо AI хатогӣ рӯй дод.',
         generatedAt: new Date(),
       };
     }
@@ -570,22 +473,14 @@ export class AIAnalyticsService {
    * Generates a professional product description using AI.
    */
   async generateProductDescription(name: string) {
-    if (!this.genAI) {
-      return { description: '' };
-    }
-
     try {
-      const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.0-flash',
-      });
       const prompt = `Маҳсулот: "${name}". 
       Барои ин маҳсулот тавсифи кӯтоҳ ва касбӣ ба забони тоҷикӣ нависед (ҳадди аксар 2-3 ҷумла). 
       Тавсиф бояд барои мағозаи саноатӣ мувофиқ бошад. 
       Танҳо матни тавсифро баргардонед, бе ягон нишони иловагӣ.`;
 
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      return { description: response.text().trim() };
+      const text = await this.callAI(prompt, 'You are a product marketing assistant.');
+      return { description: text };
     } catch (error) {
       this.logger.error('AI Description Error:', error);
       return { description: '' };

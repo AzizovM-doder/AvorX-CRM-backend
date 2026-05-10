@@ -45,6 +45,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "fast-csv": "^5.0.5",
+    "groq-sdk": "^1.1.2",
     "nestjs-cls": "^6.2.0",
     "nestjs-telegraf": "^2.9.1",
     "nestjs-zod": "^5.3.0",
