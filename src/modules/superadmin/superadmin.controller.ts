@@ -324,7 +324,7 @@ export class SuperAdminController {
     if (request.status !== 'PENDING')
       throw new BadRequestException('Request already processed');
 
-    return this.prisma.subscriptionRequest.update({
+    const result = await this.prisma.subscriptionRequest.update({
       where: { id },
       data: {
         status: 'REJECTED',
@@ -333,11 +333,13 @@ export class SuperAdminController {
     });
 
     // Notify user via Telegram
-    this.eventEmitter.emit(SystemEvents.SUBSCRIPTION_STATUS_CHANGED, {
-      userId: request.userId,
-      status: 'REJECTED',
-      reason: body.rejectionReason,
-    });
+    if (request) {
+      this.eventEmitter.emit(SystemEvents.SUBSCRIPTION_STATUS_CHANGED, {
+        userId: request.userId,
+        status: 'REJECTED',
+        reason: body.rejectionReason,
+      });
+    }
 
     return result;
   }
